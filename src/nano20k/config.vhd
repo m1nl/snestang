@@ -16,6 +16,7 @@ package board_config is
     constant BSRAM_BRAM : boolean := false;
     constant CHIP_DSPn : boolean := true;
     constant CHIP_GSU  : boolean := false;
+    constant DSP1_ROM_LIMIT : boolean := true;
 
     constant CONTROLLER_SNES   : boolean := true;
     constant CONTROLLER_DS2    : boolean := true;
@@ -26,7 +27,7 @@ package board_config is
     constant SDRAM_16M        : boolean := false;
 
     constant SNES_FREQ  : integer := 21_484_400;
-    constant PIXEL_FREQ : integer := 74_250_000;
+    constant PIXEL_FREQ : integer := 27_000_000;
 
     constant S0_N : boolean := false;
 

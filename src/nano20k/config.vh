@@ -5,6 +5,8 @@
 
 `define MCU_SERV
 
+`define COVER                 // cover image in the menu (cover_dma.v, uses the idle line buffer)
+
 `define SDRAM_3CH
 // `define BSRAM_BRAM
 // `define BSRAM_CACHE
@@ -21,6 +23,6 @@
 // `define SDRAM_16M
 
 `define SNES_FREQ 21_484_400
-`define PIXEL_FREQ 74_250_000
+`define PIXEL_FREQ 27_000_000
 
 // `define S0_N

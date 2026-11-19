@@ -1,12 +1,13 @@
 // NES video and sound to HDMI converter
 // nand2mario, 2022.9
 // This is a special version for tang nano 20k as it uses less BRAM (4 vs the normal 8)
+// Output is 480p (27 MHz pixel clock) so the picture can fill the screen with only 16 buffered lines.
 
 `timescale 1ns / 1ps
 
 module snes2hdmi #(
     parameter SNES_FREQ = 21_484_400,
-    parameter PIXEL_FREQ = 74_250_000
+    parameter PIXEL_FREQ = 27_000_000
 ) (
 	input clk,      // snes clock
 	input resetn,
@@ -21,9 +22,20 @@ module snes2hdmi #(
     input [8:0] ys, // {field,y}
 
     input overlay,
-    output reg [7:0] overlay_x,
-    output reg [7:0] overlay_y,
+    output [7:0] overlay_x,
+    output [7:0] overlay_y,
     input [14:0] overlay_color,
+
+    // cover image (menu): line buffer is written by cover_dma instead of the SNES
+    input        cover_en,          // clk domain
+    input        cover_ready,       // clk domain
+    input        cover_grid,        // clk domain: thumbnail grid instead of one image
+    input  [3:0] cover_sel,         // clk domain: selected thumbnail
+    input        cov_we,
+    input [11:0] cov_addr,
+    input [14:0] cov_data,
+    output reg [7:0] cov_row,       // clk_pixel domain: source row on screen
+    output reg       cov_vact,      // clk_pixel domain: image area is being scanned
 
     input [15:0] audio_l,
     input [15:0] audio_r,
@@ -48,29 +60,39 @@ module snes2hdmi #(
 	output [2:0] tmds_d_p
 );
 
-    localparam FRAMEWIDTH = 1280;       // 720P
-    localparam FRAMEHEIGHT = 720;
-    localparam TOTALWIDTH = 1650;
-    localparam TOTALHEIGHT = 750;
-    localparam SCALE = 5;
-    localparam VIDEOID = 4;
-    localparam VIDEO_REFRESH = 60.0;
+    localparam FRAMEWIDTH = 720;        // 480p
+    localparam FRAMEHEIGHT = 480;
+    localparam TOTALWIDTH = 858;
+    localparam TOTALHEIGHT = 525;
+    // VIC 3 = 480p flagged 16:9, so the TV stretches the 720x480 picture over the whole panel.
+    // Use VIC 2 (4:3) instead to get the correct SNES aspect ratio with black side bars.
+    localparam VIDEOID = 3;
+    localparam VIDEO_REFRESH = 59.94;   // 27.000 MHz pixel clock
 
-    localparam IDIV_SEL_X5 = 3;
-    localparam FBDIV_SEL_X5 = 54;
-    localparam ODIV_SEL_X5 = 2;
-    localparam DUTYDA_SEL_X5 = "1000";
-    localparam DYN_SDIV_SEL_X5 = 2;
+    // The SNES image is scaled to IMG_W x IMG_H. SNES lines are produced at ~1.99 HDMI lines each, so
+    // a taller image makes the SNES run further ahead of the display, and the 16-line buffer
+    // only absorbs ~28 lines of lead. 464 (8 black lines top and bottom) leaves ~8 lines of margin.
+    localparam IMG_W = FRAMEWIDTH;
+    localparam IMG_H = 464;
+    localparam IMG_Y0 = (FRAMEHEIGHT - IMG_H) / 2;
 
-    localparam CLKFRQ = 74250;
+    // While the OSD menu is shown the picture is drawn at an exact 2x scale (512x448, centered). That
+    // makes the 8x8 menu font about 30% smaller and gives it even pixels. The mode is latched once per
+    // frame.
+    localparam MENU_W = 512;
+    localparam MENU_H = 448;
+    reg [1:0] ovl_sync;
+    reg menu_mode = 1'b0;
+    wire [9:0] img_x0 = menu_mode ? (FRAMEWIDTH - MENU_W) / 2 : 10'd0;
+    wire [9:0] img_w  = menu_mode ? MENU_W : IMG_W;
+    wire [9:0] img_y0 = menu_mode ? (FRAMEHEIGHT - MENU_H) / 2 : IMG_Y0;
+    wire [9:0] img_h  = menu_mode ? MENU_H : IMG_H;
 
     localparam AUDIO_BIT_WIDTH = 16;
 
     // video stuff
     wire [9:0] cy, frameHeight;
-    wire [10:0] cx, frameWidth;
-    reg active, r_active;
-    wire [7:0] x, y;                    // SNES pixel position
+    wire [9:0] cx, frameWidth;
 
     //
     // BRAM line buffer for 16 lines. Each pixel is 5:5:5 RGB
@@ -94,6 +116,7 @@ module snes2hdmi #(
     // - Once HDMI started the frame, start SNES again.
     reg sync_done = 1'b0;
     reg hdmi_first_line;
+    reg hdmi_first_line_r, hdmi_first_line_rr;
     reg pause_sync;     // pause for even number of cycles for PPU sdram access to stay in sync
     always @(posedge clk) begin
         if (pause_snes_for_frame_sync) pause_sync <= ~pause_sync;
@@ -103,7 +126,7 @@ module snes2hdmi #(
                     pause_snes_for_frame_sync <= 1'b1;
                     pause_sync <= 0;
                 end
-            end else if (hdmi_first_line && pause_sync) begin                 // HDMI frame start, now resume SNES
+            end else if (hdmi_first_line_rr && pause_sync) begin                 // HDMI frame start, now resume SNES
                 pause_snes_for_frame_sync <= 1'b0;
                 sync_done <= 1'b1;
             end
@@ -112,10 +135,14 @@ module snes2hdmi #(
         if (ys[7:0] == 8'd200) sync_done <= 1'b0;               // reset sync_done for next frame
     end
     always @(posedge clk_pixel) begin
-        if (cy == 10'd24 && cx >= 11'd256 && cx < 11'd356)      // first 100 pixels of first line
+        if (cy == img_y0 && cx >= 10'd64 && cx < 10'd164)      // first 100 pixels of first image line
             hdmi_first_line <= 1;
         else
             hdmi_first_line <= 0;
+    end
+    always @(posedge clk) begin
+        hdmi_first_line_r <= hdmi_first_line;
+        hdmi_first_line_rr <= hdmi_first_line_r;
     end
 
     // BRAM port A read/write
@@ -148,7 +175,11 @@ module snes2hdmi #(
         r_dotclk <= dotclk;
         r_vblank <= vblank;
         mem_portA_we <= 1'b0;
-        if (dotclk && ~r_dotclk && ~hblank && ~vblank && ys[7:0] < 224) begin       // on posedge of dotclk, read a pixel
+        if (cover_en & cover_ready) begin
+            mem_portA_addr <= cov_addr;
+            mem_portA_wdata <= cov_data;
+            mem_portA_we <= cov_we;
+        end else if (dotclk && ~r_dotclk && ~hblank && ~vblank && ys[7:0] < 224) begin       // on posedge of dotclk, read a pixel
             mem_portA_addr <= {ys[BUF_WIDTH-1:0], xs[8:1]};
             mem_portA_wdata <= rgb5;
             mem_portA_we <= 1'b1;
@@ -206,53 +237,155 @@ module snes2hdmi #(
     //
     // Video
     //
-    assign active = cx >= 11'd256 && cx < 11'd1024 && cy >= 10'd24 && cy < 10'd696;
-    wire [10:0] x0 = cx - 11'd256;
-    wire [9:0] y0 = cy - 10'd24;
-
-    // synthesizer takes care of integer const division with a few ALUs and no DSP usage
-    assign x = (cx - 256) / 3;
-    assign y = (cy - 24) / 3;
-    // another way that works but uses more resources
-    // 0.3333 = 0.0101010101 binary
-//    assign x = (x0 + (x0 >> 2) + (x0 >> 4) + (x0 >> 6) + (x0 >> 8)) >> 2;
-    // assign y = (y0 + (y0 >> 2) + (y0 >> 4) + (y0 >> 6) + (y0 >> 8)) >> 2;
-    assign mem_portB_addr = {y[BUF_WIDTH-1:0], x};
-    reg [23:0] rgb;
-
-    reg [1:0] overlay_cnt;
+    // Fractional scaling: the SNES 256x224 image is stretched to IMG_W x IMG_H with Bresenham style
+    // counters. The pipeline (BRAM read, rdata_d1, rgb register) has three cycles of latency so the x
+    // address runs three pixels ahead of cx, and yy is advanced for the next line before the current one ends.
+    reg [7:0] xx;                       // source pixel being fetched
+    reg [7:0] yy;                       // source line
+    reg [10:0] xcnt;
+    reg [10:0] ycnt;                    // fractional scaling counters
+    // Cover mode (menu with a cover image): the line buffer is a ring of 8 lines x 512 pixels filled by
+    // cover_dma. The 360x232 image is shown at exact 2x (720x464), so every source pixel is fetched for
+    // two clocks and every source row is shown for two lines.
+    reg [1:0] cover_sync;
+    reg       cover_mode = 1'b0;
+    reg [1:0] grid_sync;
+    reg       grid_mode = 1'b0;
+    reg [3:0] sel_s1, sel_s2;
+    reg [9:0] icx;                      // runs three pixel clocks ahead of cx, like xx
+    reg [7:0] iy;
+    reg       iph;
+    wire [9:0] ix_nrow = (cy == TOTALHEIGHT-1) ? 10'd0 : cy + 10'd1;
+    wire [8:0] ix = icx[9:1];
+    assign mem_portB_addr = cover_mode ? {iy[2:0], ix} : {yy[BUF_WIDTH-1:0], xx};
 
     always @(posedge clk_pixel) begin
-        if (cx == 0) begin
-            overlay_x <= 0;
-            overlay_cnt <= 0;
+        cover_sync <= {cover_sync[0], cover_en & cover_ready};
+        grid_sync <= {grid_sync[0], cover_grid};
+        sel_s1 <= cover_sel; sel_s2 <= sel_s1;
+        if (cx == 0 && cy == 0) begin cover_mode <= cover_sync[1]; grid_mode <= grid_sync[1]; end
+
+        icx <= icx + 10'd1;
+        if (cx == TOTALWIDTH-3) icx <= 0;
+        if (cx == TOTALWIDTH-10) begin
+            if (ix_nrow == IMG_Y0) begin
+                iy <= 0;
+                iph <= 0;
+                cov_vact <= 1'b1;
+                cov_row <= 0;
+            end else if (ix_nrow > IMG_Y0 && ix_nrow < IMG_Y0 + IMG_H) begin
+                if (iph) begin
+                    iph <= 0;
+                    iy <= iy + 8'd1;
+                    cov_row <= iy + 8'd1;
+                end else
+                    iph <= 1;
+            end else if (ix_nrow == IMG_Y0 + IMG_H)
+                cov_vact <= 1'b0;
         end
-        if (cx >= 256) begin
-            overlay_cnt <= overlay_cnt == 2 ? 0 : overlay_cnt + 1;
-            if (overlay_cnt == 1)
-                overlay_x <= overlay_x + 1;
-        end
-        overlay_y <= y;
     end
 
-    // calc rgb value to hdmi
-    always @(posedge clk_pixel) r_active <= active;
+    assign overlay_x = xx;
+    assign overlay_y = yy;
 
-    always @* begin
-        if (r_active)
-//             if (y < 1)             // XXX: for debug purposes, show a gradient on the top
-//                 rgb <= {x, x, x};
-//             else
-            if (~overlay)
-                rgb <= {mem_portB_rdata[4:0], 3'b0, mem_portB_rdata[9:5], 3'b0, mem_portB_rdata[14:10], 3'b0};
-            else begin
-//                if (overlay_color == 0)
-//                    rgb <= {2'b0, mem_portB_rdata[4:0], 3'b0, mem_portB_rdata[9:5], 3'b0, mem_portB_rdata[14:10], 1'b0};
-//                else
-                    rgb <= {overlay_color[4:0], 3'b0, overlay_color[9:5], 3'b0, overlay_color[14:10], 3'b0};
+    wire [9:0] cy_next = (cx == TOTALWIDTH-1) ? ((cy == TOTALHEIGHT-1) ? 10'd0 : cy + 10'd1) : cy;
+    wire [9:0] col_next = (cx == TOTALWIDTH-1) ? 10'd0 : cx + 10'd1;
+    wire row_ok = cy_next >= img_y0 && cy_next < img_y0 + img_h;
+    wire col_ok = col_next >= img_x0 && col_next < img_x0 + img_w;
+    wire crow_ok = cy_next >= IMG_Y0 && cy_next < IMG_Y0 + IMG_H;
+    wire ccol_ok = col_next < IMG_W;
+    // thumbnail grid (source pixel coordinates, 2x on screen): 3 x 2 cells of 112x72, selected cell gets a white frame
+    wire [8:0] gsx = col_next[9:1];
+    wire [8:0] gsy = (cy_next - IMG_Y0) >> 1;
+    wire gc0 = gsx >= 9'd6   && gsx < 9'd118;
+    wire gc1 = gsx >= 9'd124 && gsx < 9'd236;
+    wire gc2 = gsx >= 9'd242 && gsx < 9'd354;
+    wire gr0 = gsy >= 9'd14 && gsy < 9'd86;
+    wire gr1 = gsy >= 9'd98 && gsy < 9'd170;
+    wire in_cell = (gc0 | gc1 | gc2) & (gr0 | gr1) & crow_ok;
+    wire [8:0] fcx = (sel_s2[1:0] == 2'd0) ? 9'd6 : (sel_s2[1:0] == 2'd1) ? 9'd124 : 9'd242;
+    wire [8:0] fcy = (sel_s2[3:2] == 2'd0) ? 9'd14 : 9'd98;
+    wire sel_valid = sel_s2[1:0] != 2'd3 && sel_s2[3:2] < 2'd2;
+    wire f_out = gsx + 9'd4 >= fcx && gsx < fcx + 9'd116 && gsy + 9'd4 >= fcy && gsy < fcy + 9'd76;
+    wire f_in  = gsx >= fcx && gsx < fcx + 9'd112 && gsy >= fcy && gsy < fcy + 9'd72;
+    wire in_frame = sel_valid & f_out & ~f_in & crow_ok;
+    wire [9:0] x_rst = (img_x0 == 0) ? TOTALWIDTH-4 : img_x0 - 4;   // restart x three pixels before the line starts
+
+    always @(posedge clk_pixel) begin
+        ovl_sync <= {ovl_sync[0], overlay};
+        if (cx == 0 && cy == 0) menu_mode <= ovl_sync[1];
+    end
+
+    always @(posedge clk_pixel) begin
+        reg [10:0] xcnt_next;
+        reg [10:0] ycnt_next;
+        reg [9:0] nrow;
+        xcnt_next = xcnt + 11'd256;
+        ycnt_next = ycnt + 11'd224;
+        nrow = (cy == TOTALHEIGHT-1) ? 10'd0 : cy + 10'd1;
+
+        xchg <= 1'b0;
+        if (cx == x_rst - 10'd2) begin           // make xx odd so textdisp sees a new pixel at the restart
+            xx <= 8'd255;
+        end else if (cx == x_rst) begin
+            xx <= 0;
+            xcnt <= 0;
+            xchg <= 1'b1;
+        end else begin
+            xcnt <= xcnt_next;
+            if (xcnt_next >= img_w) begin
+                xcnt <= xcnt_next - img_w;
+                xx <= xx + 1'b1;
+                xchg <= 1'b1;
             end
-        else
-            rgb <= 24'h303030;      // show a grey background
+        end
+
+        if (cx == TOTALWIDTH-10) begin          // prepare the line for the next row
+            if (nrow == img_y0) begin
+                yy <= 0;
+                ycnt <= 0;
+            end else if (nrow > img_y0 && nrow < img_y0 + img_h) begin
+                ycnt <= ycnt_next;
+                if (ycnt_next >= img_h) begin
+                    ycnt <= ycnt_next - img_h;
+                    yy <= yy + 1'b1;
+                end
+            end
+        end
+    end
+
+    // The OSD text renderer runs on a 67.5 MHz clock, so its colour output settles about 1.3 pixel
+    // clocks after overlay_x changes and stays stable until the next change takes effect.
+    // Capture it exactly two pixel clocks after each change of xx and hold it for the whole pixel.
+    reg xchg, xchg_d1;
+    reg [14:0] ov_hold;
+    reg [14:0] rdata_d1;
+    always @(posedge clk_pixel) begin
+        xchg_d1 <= xchg;
+        if (xchg_d1) ov_hold <= overlay_color;
+        rdata_d1 <= mem_portB_rdata;
+    end
+
+    // calc rgb value to hdmi (valid on the output one cycle after this register is loaded)
+    reg [23:0] rgb;
+    always @(posedge clk_pixel) begin
+        if (cover_mode) begin
+            // image underneath, menu text on top (menu text is never black)
+            if (overlay && row_ok && col_ok && ov_hold != 15'd0)
+                rgb <= {ov_hold[4:0], 3'b0, ov_hold[9:5], 3'b0, ov_hold[14:10], 3'b0};
+            else if (grid_mode && in_frame)
+                rgb <= 24'hFFFFFF;
+            else if (grid_mode ? in_cell : (crow_ok && ccol_ok))
+                rgb <= {rdata_d1[4:0], 3'b0, rdata_d1[9:5], 3'b0, rdata_d1[14:10], 3'b0};
+            else
+                rgb <= 24'h000000;
+        end else if (row_ok && col_ok) begin
+            if (overlay)
+                rgb <= {ov_hold[4:0], 3'b0, ov_hold[9:5], 3'b0, ov_hold[14:10], 3'b0};
+            else
+                rgb <= {rdata_d1[4:0], 3'b0, rdata_d1[9:5], 3'b0, rdata_d1[14:10], 3'b0};
+        end else
+            rgb <= 24'h000000;
     end
 
 

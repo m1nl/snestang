@@ -53,8 +53,10 @@ module snestang_top #(
 `endif
 
     // UART
+`ifndef UART_NONE
     input UART_RXD,
     output UART_TXD,
+`endif
 
     // HDMI TX
     output       tmds_clk_p,
@@ -124,7 +126,9 @@ module snestang_top #(
     input mcu_ss,
     output mcu_intn,
 `ifndef NANO
+`ifndef PRIMER
     input mcu_spare,    // unused; no free pin on the Nano 20K
+`endif
 `endif
 `endif
 
@@ -144,6 +148,11 @@ module snestang_top #(
     output [SDRAM_DATA_WIDTH/8-1:0] O_sdram_dqm,       //
     output [1:0] O_sdram_ba         // 4 banks
 );
+`ifdef UART_NONE
+// no UART pins: pin C3 is the companion IRQ line on the Primer 25K
+wire UART_RXD = 1'b1;
+wire UART_TXD;
+`endif
 
 // Clock signals
 wire mclk /* synthesis syn_keep = 1 */;                      // SNES master clock; frequency depends on board configuration
@@ -216,12 +225,22 @@ ODDRX1F ddr_fclk_p (
 assign clk27 = sys_clk;
 gowin_pll_hdmi pll_hdmi (
     .clkin(sys_clk),            // 27 Mhz input
-    .clkout(hclk5),             // 371.25Mhz
+    .clkout(hclk5),             // 135Mhz (480p)
     .lock(pll_hdmi_lock)
 );
 
 CLKDIV #(.DIV_MODE(5)) div5 (
-    .CLKOUT(hclk),              // 74.25Mhz
+    .CLKOUT(hclk),              // 27Mhz (480p)
+    .HCLKIN(hclk5),
+    .RESETN(pll_hdmi_lock),
+    .CALIB(1'b0)
+);
+
+// 67.5 MHz clock for the OSD text renderer: at 480p a new SNES pixel arrives every ~2.8 pixel
+// clocks, but textdisp needs 3 of its own clocks per pixel.
+wire hclk2 /* synthesis syn_keep = 1 */;
+CLKDIV #(.DIV_MODE(2)) div2 (
+    .CLKOUT(hclk2),
     .HCLKIN(hclk5),
     .RESETN(pll_hdmi_lock),
     .CALIB(1'b0)
@@ -259,6 +278,14 @@ gowin_pll_hdmi pll_hdmi (
     .clkout1(hclk),
     .lock(pll_hdmi_core_lock)
 );
+`endif
+
+// clock for the OSD text renderer (textdisp)
+wire hclk_osd;
+`ifdef NANO
+assign hclk_osd = hclk2;
+`else
+assign hclk_osd = hclk;
 `endif
 
 rst_sync resets (
@@ -780,6 +807,28 @@ reg [1:0]   rv_ds;
 reg         rv_new_req;
 wire        rv_write = |rv_wstrb;
 wire        rv_new_req_t = rv_valid & ~rv_valid_r;
+
+// RV port seen by the soft CPU. With COVER, cover_dma can borrow the port between CPU accesses.
+wire        cpu_rv_valid;
+wire [22:0] cpu_rv_addr;
+wire [31:0] cpu_rv_wdata;
+wire  [3:0] cpu_rv_wstrb;
+wire        cpu_rv_ready;
+`ifdef COVER
+wire        cov_own, cov_valid;
+wire [22:0] cov_addr_rv;
+assign rv_valid = cov_own ? cov_valid    : cpu_rv_valid;
+assign rv_addr  = cov_own ? cov_addr_rv  : cpu_rv_addr;
+assign rv_wdata = cpu_rv_wdata;
+assign rv_wstrb = cov_own ? 4'b0000      : cpu_rv_wstrb;
+assign cpu_rv_ready = rv_ready & ~cov_own;
+`else
+assign rv_valid = cpu_rv_valid;
+assign rv_addr  = cpu_rv_addr;
+assign rv_wdata = cpu_rv_wdata;
+assign rv_wstrb = cpu_rv_wstrb;
+assign cpu_rv_ready = rv_ready;
+`endif
 `ifdef BSRAM_BRAM
 // IOSys maps 0x700000-0x7fffff to BSRAM. The 64 KiB block RAM mirrors
 // throughout that window, as it does for the SNES BSRAM address port.
@@ -1125,6 +1174,35 @@ wire       tmds_clk_n;
 wire [2:0] tmds_d_n;
 `endif
 
+`ifdef COVER
+wire        cover_en, cover_reload, cover_ready, cover_grid;
+wire  [3:0] cover_sel;
+wire [15:0] cover_dbg;
+wire [22:0] cover_base;
+wire        cov_we;
+wire [11:0] cov_addr;
+wire [14:0] cov_data;
+wire  [7:0] cov_row;
+wire        cov_vact;
+
+cover_dma #(
+`ifdef PRIMER
+    .PAL6(1)
+`else
+    .PAL6(0)
+`endif
+) cover_dma (
+    .clk(mclk), .resetn(iosys_resetn),
+    .en(cover_en), .grid(cover_grid), .reload_tog(cover_reload), .base(cover_base),
+    .disp_row(cov_row), .disp_vact(cov_vact), .ready(cover_ready), .dbg(cover_dbg),
+    .pix_we(cov_we), .pix_addr(cov_addr), .pix_data(cov_data),
+    .rv_idle(rvst == RV_IDLE_REQ0 && !rv_new_req && !rv_ready && !rv_valid_r),
+    .cpu_valid(cpu_rv_valid),
+    .own(cov_own), .rv_valid_o(cov_valid), .rv_addr_o(cov_addr_rv),
+    .rv_ready(rv_ready), .rv_rdata(rv_rdata)
+);
+`endif
+
 snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ)) s2h (
     .clk(mclk), .resetn(resetn), .pixel_resetn(hclk_resetn), .snes_refresh(refresh),
     .pause_snes_for_frame_sync(pause_snes_for_frame_sync),
@@ -1132,6 +1210,11 @@ snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ)) s2h (
     .xs(x_out), .ys(y_out),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
+`ifdef COVER
+    .cover_en(cover_en), .cover_ready(cover_ready), .cover_grid(cover_grid), .cover_sel(cover_sel),
+    .cov_we(cov_we), .cov_addr(cov_addr), .cov_data(cov_data),
+    .cov_row(cov_row), .cov_vact(cov_vact),
+`endif
     .audio_l(audio_l), .audio_r(audio_r), .audio_ready(audio_ready),
     .clk_pixel(hclk),.clk_5x_pixel(hclk5),
     .tmds_clk_n(tmds_clk_n), .tmds_clk_p(tmds_clk_p),
@@ -1141,7 +1224,7 @@ snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ)) s2h (
 `ifdef MCU_BL616
 
 iosys_bl616 #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)) iosys (
-    .clk(mclk), .hclk(hclk), .resetn(iosys_resetn),
+    .clk(mclk), .hclk(hclk_osd), .resetn(iosys_resetn),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
     .joy1(joy1_mapped), .joy2(joy2_mapped), .hid1(hid1), .hid2(hid2),
@@ -1158,7 +1241,7 @@ iosys_serv
 iosys_picorv32
 `endif
     #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)) iosys (
-    .clk(mclk), .hclk(hclk), .resetn(iosys_resetn),
+    .clk(mclk), .hclk(hclk_osd), .resetn(iosys_resetn),
 
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
@@ -1167,8 +1250,11 @@ iosys_picorv32
 
     .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid), .rom_do_ready(loader_do_ready),
 
-    .rv_valid(rv_valid), .rv_ready(rv_ready), .rv_addr(rv_addr),
-    .rv_wdata(rv_wdata), .rv_wstrb(rv_wstrb), .rv_rdata(rv_rdata),
+    .rv_valid(cpu_rv_valid), .rv_ready(cpu_rv_ready), .rv_addr(cpu_rv_addr),
+    .rv_wdata(cpu_rv_wdata), .rv_wstrb(cpu_rv_wstrb), .rv_rdata(rv_rdata),
+`ifdef COVER
+    .cover_en(cover_en), .cover_base(cover_base), .cover_reload(cover_reload), .cover_grid(cover_grid), .cover_sel(cover_sel), .cover_dbg(cover_dbg),
+`endif
 
     .flash_spi_cs_n(flash_spi_cs_n), .flash_spi_miso(flash_spi_miso),
     .flash_spi_mosi(flash_spi_mosi), .flash_spi_clk(flash_spi_clk),

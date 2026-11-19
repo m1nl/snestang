@@ -4,15 +4,18 @@
 
 `define MCU_SERV
 
+`define COVER                 // cover image in the menu (cover_dma.v, uses the idle line buffer)
+
 `define SDRAM_3CH
 // `define BSRAM_BRAM
 `define BSRAM_CACHE
-`define CHIP_DSPn
+// `define CHIP_DSPn   // dropped: with COVER + GSU the Primer 25K runs out of logic (23726 > 23040)
 `define CHIP_GSU
 
 // `define CONTROLLER_SNES
 `define CONTROLLER_DS2
-// `define CONTROLLER_MISTLE
+`define UART_NONE
+`define CONTROLLER_MISTLE   // USB pad from the dock BL616 (FPGA-Companion over SPI)
 // `define CONTROLLER_USB_HID  // requires a board-specific 60 MHz uclk connection
 
 `define SDRAM_DATA_WIDTH 16

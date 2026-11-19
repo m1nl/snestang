@@ -4,6 +4,8 @@
 
 `define MCU_SERV
 
+`define COVER
+
 `define SDRAM_3CH
 // `define BSRAM_BRAM
 `define BSRAM_CACHE

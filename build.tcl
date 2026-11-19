@@ -31,6 +31,8 @@ if {$dev eq "nano20k"} {
     add_file -type verilog "src/nano20k/gowin_pll_hdmi.v"
     add_file -type verilog "src/nano20k/gowin_pll_snes.v"
     add_file -type verilog "src/nano20k/sdram_nano.v"
+    add_file -type verilog "src/cover_dma.v"
+    add_file -type verilog "src/bsram_cache.v"
     # FPGA-Companion (onboard BL616 over SPI), see CONTROLLER_MISTLE in src/nano20k/config.vh
     add_file -type verilog "src/mistle/mcu_spi.v"
     add_file -type verilog "src/mistle/hid.v"
@@ -50,11 +52,14 @@ if {$dev eq "nano20k"} {
         error "Unknown controller $controller"
     }
     add_file -type verilog "src/snestang_top.v"
-    add_file -type verilog "src/snes2hdmi.v"
+    add_file -type verilog "src/snes2hdmi_p25.v"
     add_file -type verilog "src/primer25k/gowin_pll_27.v"
     add_file -type verilog "src/primer25k/gowin_pll_hdmi.v"
     add_file -type verilog "src/primer25k/gowin_pll_snes.v"
     add_file -type verilog "src/sdram_cl2_3ch.v"
+    add_file -type verilog "src/cover_dma.v"
+    add_file -type verilog "src/mistle/mcu_spi.v"
+    add_file -type verilog "src/mistle/hid.v"
     add_file -type verilog "src/bsram_cache.v"
     set_option -output_base_name snestang_${dev}_${controller}
 } elseif {$dev eq "mistle_gw5a_25"} {
@@ -264,5 +269,6 @@ set_option -use_done_as_gpio 1
 set_option -use_i2c_as_gpio 1
 set_option -use_cpu_as_gpio 1
 set_option -multi_boot 1
+if {$dev eq "primer25k"} { set_option -use_jtag_as_gpio 1 }
 
 run all

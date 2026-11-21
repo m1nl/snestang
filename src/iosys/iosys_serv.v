@@ -20,6 +20,9 @@
 module iosys_serv #(
     parameter        FREQ = 21_477_000,
     parameter [14:0] COLOR_LOGO = 15'b00000_10101_00000,
+    parameter [14:0] COLOR_TEXT = 15'b10000_11111_11111,   // menu text, BGR5 (default yellow)
+    parameter [14:0] COLOR_BACK = 15'b00000_00000_00000,   // menu background (default black)
+    parameter [14:0] COLOR_CURSOR = 15'b10000_11000_11111, // cursor (default orange)
     parameter [15:0] CORE_ID = 1,   // 1: nestang, 2: snestang
     parameter        UART = 0
 ) (
@@ -49,6 +52,15 @@ module iosys_serv #(
     output [31:0] rv_wdata,         // 32-bit write data
     output  [3:0] rv_wstrb,         // 4 byte write strobe
     input  [31:0] rv_rdata,         // 32-bit read data
+
+    // cover image shown in the menu (see cover_dma.v)
+    output reg        cover_en,
+    output reg [22:0] cover_base,   // RV byte address of the image
+    output reg        cover_reload, // toggles when the image must be (re)loaded
+    output reg        cover_grid,   // 1 = thumbnail grid
+    output reg  [3:0] cover_sel,    // selected thumbnail (0..11, others = none)
+    output reg  [3:0] cover_cnt,    // games on the grid page; cells from this one on are empty
+    input      [15:0] cover_dbg,    // cover_dma status, read back at 0x94
 
     // SPI flash
     output flash_spi_cs_n,          // chip select
@@ -191,18 +203,22 @@ wire        spiflash_reg_byte_sel = ext_valid && (ext_addr == 8'h70);
 wire        spiflash_reg_word_sel = ext_valid && (ext_addr == 8'h74);
 wire        spiflash_reg_ctrl_sel = ext_valid && (ext_addr == 8'h78);
 
+wire        cover_base_sel = ext_valid && (ext_addr == 8'h90);      // write: RV byte address of the image
+wire        cover_ctrl_sel = ext_valid && (ext_addr == 8'h94);      // write: bit0 show cover, bit1 reload image
+
 assign ext_ready = textdisp_reg_char_sel || simpleuart_reg_div_sel ||
             romload_reg_ctrl_sel || romload_reg_data_ready || joystick_reg_sel || time_reg_sel || cycle_reg_sel || id_reg_sel ||
             (simpleuart_reg_dat_sel && !simpleuart_reg_dat_wait) ||
             ((simplespimaster_reg_byte_sel || simplespimaster_reg_word_sel) && !simplespimaster_reg_wait) ||
             (spiflash_reg_byte_sel || spiflash_reg_word_sel) && !spiflash_reg_wait ||
-            spiflash_reg_ctrl_sel;
+            spiflash_reg_ctrl_sel || cover_base_sel || cover_ctrl_sel;
 
 assign ext_rdata = joystick_reg_sel ? {4'b0, joy2, 4'b0, joy1} :
         simpleuart_reg_div_sel ? simpleuart_reg_div_do :
         simpleuart_reg_dat_sel ? simpleuart_reg_dat_do :
         time_reg_sel ? time_reg :
         cycle_reg_sel ? cycle_reg :
+        cover_ctrl_sel ? {16'b0, cover_dbg} :
         id_reg_sel ? {16'b0, CORE_ID} :
         (simplespimaster_reg_byte_sel | simplespimaster_reg_word_sel) ? simplespimaster_reg_do :
         (spiflash_reg_byte_sel | spiflash_reg_word_sel) ? spiflash_reg_do :
@@ -306,12 +322,33 @@ assign wb_ext_rdt = ext_rdata;
 assign wb_ext_ack = ext_ready;
 
 // text display @ 0x0200_0000
-textdisp #(.COLOR_LOGO(COLOR_LOGO)) disp (
+textdisp #(.COLOR_LOGO(COLOR_LOGO), .COLOR_TEXT(COLOR_TEXT), .COLOR_BACK(COLOR_BACK), .COLOR_CURSOR(COLOR_CURSOR)) disp (
     .clk(clk), .hclk(hclk), .resetn(resetn),
     .x(overlay_x), .y(overlay_y), .color(overlay_color),
     .reg_char_we(textdisp_reg_char_sel ? ext_wstrb : 4'b0),
     .reg_char_di(ext_wdata)
 );
+
+// cover image registers @ 0x0200_0090
+always @(posedge clk, negedge resetn) begin
+    if (~resetn) begin
+        cover_en <= 1'b0;
+        cover_base <= 23'd0;
+        cover_reload <= 1'b0;
+        cover_grid <= 1'b0;
+        cover_sel <= 4'd15;
+        cover_cnt <= 4'd15;
+    end else begin
+        if (cover_base_sel && ext_wstrb[0]) cover_base <= {ext_wdata[22:2], 2'b00};
+        if (cover_ctrl_sel && ext_wstrb[0]) begin
+            cover_en <= ext_wdata[0];
+            cover_grid <= ext_wdata[2];
+            cover_sel <= ext_wdata[7:4];
+            cover_cnt <= ext_wdata[11:8];
+            if (ext_wdata[1]) cover_reload <= ~cover_reload;
+        end
+    end
+end
 
 // toggle overlay display on/off
 reg overlay_buf = 1;

@@ -6,7 +6,7 @@
 //Device Version: C
 //Created Time: Sun Sep 27 18:30:09 2026
 
-// 27Mhz in, 371.25Mhz out
+// 27Mhz in, 135Mhz out (5x the 27 MHz pixel clock of 480p)
 module gowin_pll_hdmi (clkout, lock, clkin);
 
 output clkout;
@@ -41,12 +41,12 @@ rPLL rpll_inst (
 defparam rpll_inst.FCLKIN = "27";
 defparam rpll_inst.DYN_IDIV_SEL = "false";
 // defparam rpll_inst.IDIV_SEL = 2;
-defparam rpll_inst.IDIV_SEL = 3;        // 720p, 371.25 = 27 * 55 / 4, 271.25/5 = 74.25 (720p pixel clock)
+defparam rpll_inst.IDIV_SEL = 0;        // 480p, 135 = 27 * 5 / 1, 135/5 = 27 (480p pixel clock), VCO = 540
 defparam rpll_inst.DYN_FBDIV_SEL = "false";
 // defparam rpll_inst.FBDIV_SEL = 13;   // VGA
-defparam rpll_inst.FBDIV_SEL = 54;      // 720p, 371.25 = 27 * 55 / 4, 271.25/5 = 74.25 (720p pixel clock)
+defparam rpll_inst.FBDIV_SEL = 4;       // 480p, 135 = 27 * 5 / 1
 defparam rpll_inst.DYN_ODIV_SEL = "false";
-defparam rpll_inst.ODIV_SEL = 2;
+defparam rpll_inst.ODIV_SEL = 4;
 defparam rpll_inst.PSDA_SEL = "0000";
 defparam rpll_inst.DYN_DA_EN = "true";
 defparam rpll_inst.DUTYDA_SEL = "1000";

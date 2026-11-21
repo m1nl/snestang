@@ -5,6 +5,9 @@
 
 `define MCU_SERV
 
+`define MENU_NINTENDO         // menu colours: grey #484848 background, #ECEEEC text, red #E40058 cursor/frame
+`define COVER                 // cover image in the menu (cover_dma.v, uses the idle line buffer)
+
 `define SDRAM_3CH
 // `define BSRAM_BRAM
 // `define BSRAM_CACHE
@@ -13,7 +16,7 @@
 
 `define CONTROLLER_SNES
 `define CONTROLLER_DS2
-// `define CONTROLLER_MISTLE
+`define CONTROLLER_MISTLE   // USB pad/keyboard from the onboard BL616 (FPGA-Companion over SPI)
 // `define CONTROLLER_USB_HID  // requires a board-specific 60 MHz uclk connection
 
 `define SDRAM_DATA_WIDTH 32
@@ -21,6 +24,6 @@
 // `define SDRAM_16M
 
 `define SNES_FREQ 21_484_400
-`define PIXEL_FREQ 74_250_000
+`define PIXEL_FREQ 27_000_000
 
 // `define S0_N

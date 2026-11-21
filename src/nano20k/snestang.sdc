@@ -5,15 +5,17 @@ create_clock -name sys_clk -period 37.037037 -waveform {0 18.518519} [get_ports 
 create_generated_clock -name fclk -source [get_ports {sys_clk}] -master_clock sys_clk -multiply_by 16 -divide_by 5 [get_nets {fclk}]
 create_generated_clock -name mclk -source [get_nets {fclk}] -master_clock fclk -divide_by 4 [get_nets {mclk}]
 
-// HDMI PLL: 27 * 55 / 4 = 371.25 MHz; CLKDIV divides by five.
-create_generated_clock -name hclk5 -source [get_ports {sys_clk}] -master_clock sys_clk -multiply_by 55 -divide_by 4 [get_nets {hclk5}]
+// HDMI PLL: 27 * 5 / 1 = 135 MHz (480p); CLKDIV divides by five -> 27 MHz pixel clock.
+create_generated_clock -name hclk5 -source [get_ports {sys_clk}] -master_clock sys_clk -multiply_by 5 -divide_by 1 [get_nets {hclk5}]
 create_generated_clock -name hclk -source [get_nets {hclk5}] -master_clock hclk5 -divide_by 5 [get_nets {hclk}]
+// 67.5 MHz clock for the OSD text renderer (textdisp)
+create_generated_clock -name hclk2 -source [get_nets {hclk5}] -master_clock hclk5 -divide_by 2 [get_nets {hclk2}]
 
-// Fractional audio divider: the shortest full period is 1546 pixel clocks.
+// Fractional audio divider: the shortest full period is 562 pixel clocks.
 // Treat this as a base clock because the accumulator has no fixed divide ratio.
-create_clock -name clk_audio -period 20821.548822 -waveform {0 10410.774411} [get_nets {s2h/clk_audio}]
+create_clock -name clk_audio -period 20814.814815 -waveform {0 10407.407407} [get_nets {s2h/clk_audio}]
 
-set_clock_groups -asynchronous -group [get_clocks {sys_clk mclk fclk}] -group [get_clocks {hclk hclk5}] -group [get_clocks {clk_audio}]
+set_clock_groups -asynchronous -group [get_clocks {sys_clk mclk fclk}] -group [get_clocks {hclk hclk5 hclk2}] -group [get_clocks {clk_audio}]
 
 // Cycle-3 alignment: payloads have three fast clocks to reach SDRAM.
 set_multicycle_path 3 -setup -end -from [get_clocks {mclk}] -to [get_clocks {fclk}]

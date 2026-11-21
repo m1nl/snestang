@@ -6,6 +6,7 @@ package board_config is
     constant VENDOR : vendor_t := VENDOR_LATTICE;  -- Lattice is more generic
     constant BSRAM_BRAM : boolean := true;
     constant CHIP_GSU : boolean := true;
+    constant DSP1_ROM_LIMIT : boolean := false;
     constant SNES_FREQ : integer := 21_484_400;
 end package board_config;
 

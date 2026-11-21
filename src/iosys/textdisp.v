@@ -18,10 +18,10 @@ module textdisp(
 );
 
 // BGR
-localparam [14:0] COLOR_BACK    = 15'b00000_00000_00000;
-localparam [14:0] COLOR_TEXT    = 15'b10000_11111_11111;    // yellow
+parameter  [14:0] COLOR_BACK    = 15'b00000_00000_00000;    // black (Nano 20K MENU_NINTENDO: grey #484848)
+parameter  [14:0] COLOR_TEXT    = 15'b10000_11111_11111;    // yellow (MENU_NINTENDO: #ECEEEC)
 //localparam [14:0] COLOR_TEXT    = 15'b11000_11000_11000;    // white
-localparam [14:0] COLOR_CURSOR  = 15'b10000_11000_11111;    // orange
+parameter  [14:0] COLOR_CURSOR  = 15'b10000_11000_11111;    // orange (MENU_NINTENDO: red #E40058)
 // parameter [14:0] COLOR_LOGO    = 15'b00000_10101_00000;    // green
 parameter [14:0] COLOR_LOGO    = 15'b00000_10011_11111;
 
@@ -38,6 +38,7 @@ localparam LOGO_Y = 201;
 reg [10:0] mem_addr_b;
 reg [7:0] mem_do_b;
 reg is_cursor;
+reg hl;                     // character written with bit 7 set: drawn in the cursor colour
 reg [14:0] overlay_color_buf;
 
 wire [1:0] cmd = reg_char_di[31:24];
@@ -54,7 +55,7 @@ textdisp_ram text_disp_ram_0 (
     .clka(clk),
     .addra({1'b0, text_y, text_x}),
     .wrena(reg_char_we[0] && cmd == 2'd0),
-    .dina({1'b0, text_char}),
+    .dina({reg_char_di[7], text_char}),     // bit 7: highlight (cursor colour)
     .douta(),
 
     .clkb(hclk),
@@ -81,14 +82,14 @@ always @* begin             // address and output logic
     color = color_buf;
     case (state)
     MAIN:           mem_addr_b = {1'b0, y[7:3], x[7:3]};
-    FETCH_FONT:     mem_addr_b = {1'b1, mem_do_b[7] ? 7'h3F : mem_do_b[6:0], y[2:0]};
+    FETCH_FONT:     mem_addr_b = {1'b1, mem_do_b[6:0], y[2:0]};
     FETCH_LOGO:     mem_addr_b = {4'b0111, logo_addr};
     OUTPUT: begin
         mem_addr_b = {1'b0, y[7:3], x[7:3]};
         if (logo_active)
             color = mem_do_b[logo_xoff] ? COLOR_LOGO : COLOR_BACK;
         else
-            color = mem_do_b[x[2:0]] ? (is_cursor ? COLOR_CURSOR : COLOR_TEXT) : COLOR_BACK;
+            color = mem_do_b[x[2:0]] ? (is_cursor | hl ? COLOR_CURSOR : COLOR_TEXT) : COLOR_BACK;
     end
     default: mem_addr_b = 0;
     endcase
@@ -128,7 +129,11 @@ always @(posedge hclk) begin    // actual state machine
             is_cursor <= x[7:3] == 0;
         end
 
-        FETCH_FONT, FETCH_LOGO: state <= OUTPUT;
+        FETCH_FONT: begin
+            hl <= mem_do_b[7];
+            state <= OUTPUT;
+        end
+        FETCH_LOGO: state <= OUTPUT;
 
         default: state <= MAIN;
         endcase

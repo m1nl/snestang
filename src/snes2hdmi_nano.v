@@ -7,7 +7,9 @@
 
 module snes2hdmi #(
     parameter SNES_FREQ = 21_484_400,
-    parameter PIXEL_FREQ = 27_000_000
+    parameter PIXEL_FREQ = 27_000_000,
+    parameter MENU_NINTENDO = 0         // 1: menu background #484848 (= text display background, shown
+                                        // transparent over the cover), red selection frame
 ) (
 	input clk,      // snes clock
 	input resetn,
@@ -31,6 +33,7 @@ module snes2hdmi #(
     input        cover_ready,       // clk domain
     input        cover_grid,        // clk domain: thumbnail grid instead of one image
     input  [3:0] cover_sel,         // clk domain: selected thumbnail
+    input  [3:0] cover_cnt,         // clk domain: games on the grid page, later cells are empty
     input        cov_we,
     input [11:0] cov_addr,
     input [14:0] cov_data,
@@ -251,7 +254,7 @@ module snes2hdmi #(
     reg       cover_mode = 1'b0;
     reg [1:0] grid_sync;
     reg       grid_mode = 1'b0;
-    reg [3:0] sel_s1, sel_s2;
+    reg [3:0] sel_s1, sel_s2, cnt_s1, cnt_s2;
     reg [9:0] icx;                      // runs three pixel clocks ahead of cx, like xx
     reg [7:0] iy;
     reg       iph;
@@ -263,10 +266,11 @@ module snes2hdmi #(
         cover_sync <= {cover_sync[0], cover_en & cover_ready};
         grid_sync <= {grid_sync[0], cover_grid};
         sel_s1 <= cover_sel; sel_s2 <= sel_s1;
+        cnt_s1 <= cover_cnt; cnt_s2 <= cnt_s1;
         if (cx == 0 && cy == 0) begin cover_mode <= cover_sync[1]; grid_mode <= grid_sync[1]; end
 
         icx <= icx + 10'd1;
-        if (cx == TOTALWIDTH-3) icx <= 0;
+        if (cx == TOTALWIDTH-4) icx <= 0;
         if (cx == TOTALWIDTH-10) begin
             if (ix_nrow == IMG_Y0) begin
                 iy <= 0;
@@ -302,7 +306,9 @@ module snes2hdmi #(
     wire gc2 = gsx >= 9'd242 && gsx < 9'd354;
     wire gr0 = gsy >= 9'd14 && gsy < 9'd86;
     wire gr1 = gsy >= 9'd98 && gsy < 9'd170;
-    wire in_cell = (gc0 | gc1 | gc2) & (gr0 | gr1) & crow_ok;
+    // cell n = 3 * row + column holds a game when n < cover_cnt
+    wire [3:0] cell_n = (gr1 ? 4'd3 : 4'd0) + (gc1 ? 4'd1 : gc2 ? 4'd2 : 4'd0);
+    wire in_cell = (gc0 | gc1 | gc2) & (gr0 | gr1) & crow_ok & (cell_n < cnt_s2);
     wire [8:0] fcx = (sel_s2[1:0] == 2'd0) ? 9'd6 : (sel_s2[1:0] == 2'd1) ? 9'd124 : 9'd242;
     wire [8:0] fcy = (sel_s2[3:2] == 2'd0) ? 9'd14 : 9'd98;
     wire sel_valid = sel_s2[1:0] != 2'd3 && sel_s2[3:2] < 2'd2;
@@ -366,26 +372,31 @@ module snes2hdmi #(
         rdata_d1 <= mem_portB_rdata;
     end
 
+    // menu colours: the text display background is the transparent colour over the cover image
+    localparam [14:0] OV_BACK = MENU_NINTENDO ? 15'b01001_01001_01001 : 15'd0;
+    localparam [23:0] MENU_BG = MENU_NINTENDO ? 24'h484848 : 24'h000000;
+    localparam [23:0] MENU_SEL = MENU_NINTENDO ? 24'hE40058 : 24'hFFFFFF;
+
     // calc rgb value to hdmi (valid on the output one cycle after this register is loaded)
     reg [23:0] rgb;
     always @(posedge clk_pixel) begin
         if (cover_mode) begin
             // image underneath, menu text on top (menu text is never black)
-            if (overlay && row_ok && col_ok && ov_hold != 15'd0)
+            if (overlay && row_ok && col_ok && ov_hold != OV_BACK)
                 rgb <= {ov_hold[4:0], 3'b0, ov_hold[9:5], 3'b0, ov_hold[14:10], 3'b0};
             else if (grid_mode && in_frame)
-                rgb <= 24'hFFFFFF;
+                rgb <= MENU_SEL;
             else if (grid_mode ? in_cell : (crow_ok && ccol_ok))
                 rgb <= {rdata_d1[4:0], 3'b0, rdata_d1[9:5], 3'b0, rdata_d1[14:10], 3'b0};
             else
-                rgb <= 24'h000000;
+                rgb <= MENU_BG;
         end else if (row_ok && col_ok) begin
             if (overlay)
                 rgb <= {ov_hold[4:0], 3'b0, ov_hold[9:5], 3'b0, ov_hold[14:10], 3'b0};
             else
                 rgb <= {rdata_d1[4:0], 3'b0, rdata_d1[9:5], 3'b0, rdata_d1[14:10], 3'b0};
         end else
-            rgb <= 24'h000000;
+            rgb <= menu_mode ? MENU_BG : 24'h000000;
     end
 
 

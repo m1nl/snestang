@@ -29,6 +29,7 @@ module snes2hdmi #(
     input        cover_ready,       // clk domain
     input        cover_grid,        // clk domain: thumbnail grid instead of one image
     input  [3:0] cover_sel,         // clk domain: selected thumbnail
+    input  [3:0] cover_cnt,         // clk domain: games on the grid page (not used here)
     input        cov_we,
     input [11:0] cov_addr,
     input [14:0] cov_data,

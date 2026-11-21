@@ -1176,7 +1176,7 @@ wire [2:0] tmds_d_n;
 
 `ifdef COVER
 wire        cover_en, cover_reload, cover_ready, cover_grid;
-wire  [3:0] cover_sel;
+wire  [3:0] cover_sel, cover_cnt;
 wire [15:0] cover_dbg;
 wire [22:0] cover_base;
 wire        cov_we;
@@ -1203,7 +1203,11 @@ cover_dma #(
 );
 `endif
 
-snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ)) s2h (
+snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ)
+`ifdef MENU_NINTENDO
+    , .MENU_NINTENDO(1)
+`endif
+    ) s2h (
     .clk(mclk), .resetn(resetn), .pixel_resetn(hclk_resetn), .snes_refresh(refresh),
     .pause_snes_for_frame_sync(pause_snes_for_frame_sync),
     .dotclk(dotclk), .hblank(~hblankn),.vblank(~vblankn),.rgb5(rgb5),
@@ -1211,7 +1215,7 @@ snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ)) s2h (
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
 `ifdef COVER
-    .cover_en(cover_en), .cover_ready(cover_ready), .cover_grid(cover_grid), .cover_sel(cover_sel),
+    .cover_en(cover_en), .cover_ready(cover_ready), .cover_grid(cover_grid), .cover_sel(cover_sel), .cover_cnt(cover_cnt),
     .cov_we(cov_we), .cov_addr(cov_addr), .cov_data(cov_data),
     .cov_row(cov_row), .cov_vact(cov_vact),
 `endif
@@ -1240,7 +1244,12 @@ iosys_serv
 `else
 iosys_picorv32
 `endif
-    #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)) iosys (
+    #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)
+`ifdef MENU_NINTENDO
+      // Nintendo colours: background #484848, text #ECEEEC, cursor and logo #E40058 (BGR5), as in snes2hdmi_nano.v
+      , .COLOR_LOGO(15'b01011_00000_11100), .COLOR_TEXT(15'b11101_11101_11101), .COLOR_BACK(15'b01001_01001_01001), .COLOR_CURSOR(15'b01011_00000_11100)
+`endif
+    ) iosys (
     .clk(mclk), .hclk(hclk_osd), .resetn(iosys_resetn),
 
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
@@ -1253,7 +1262,7 @@ iosys_picorv32
     .rv_valid(cpu_rv_valid), .rv_ready(cpu_rv_ready), .rv_addr(cpu_rv_addr),
     .rv_wdata(cpu_rv_wdata), .rv_wstrb(cpu_rv_wstrb), .rv_rdata(rv_rdata),
 `ifdef COVER
-    .cover_en(cover_en), .cover_base(cover_base), .cover_reload(cover_reload), .cover_grid(cover_grid), .cover_sel(cover_sel), .cover_dbg(cover_dbg),
+    .cover_en(cover_en), .cover_base(cover_base), .cover_reload(cover_reload), .cover_grid(cover_grid), .cover_sel(cover_sel), .cover_cnt(cover_cnt), .cover_dbg(cover_dbg),
 `endif
 
     .flash_spi_cs_n(flash_spi_cs_n), .flash_spi_miso(flash_spi_miso),

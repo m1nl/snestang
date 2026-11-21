@@ -5,6 +5,7 @@
 
 `define MCU_SERV
 
+`define MENU_NINTENDO         // menu colours: grey #484848 background, #ECEEEC text, red #E40058 cursor/frame
 `define COVER                 // cover image in the menu (cover_dma.v, uses the idle line buffer)
 
 `define SDRAM_3CH

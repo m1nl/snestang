@@ -505,8 +505,12 @@ begin
 	PROG_ROM : entity work.spram_sz generic map(13, 24, 8096, PROG_ROM_FILE)
 	port map(
 		clock		=> CLK,
-		address	=> PROG_ROM_ADDR,
-		q			=> PROG_ROM_Q
+		address		=> PROG_ROM_ADDR,
+		data		=> (others => '0'),
+		enable		=> '1',
+		wren		=> '0',
+		cs		=> '1',
+		q		=> PROG_ROM_Q
 	);
 
 	DATA_ROM_ADDR <= std_logic_vector(unsigned(RP( 9 downto 0)) + ("0"&x"000")) when VER="000" and REV='0' else
@@ -519,8 +523,12 @@ begin
 	DATA_ROM : entity work.spram_sz generic map(13, 16, 7168, DATA_ROM_FILE)
 	port map(
 		clock		=> CLK,
-		address	=> DATA_ROM_ADDR,
-		q			=> DATA_ROM_Q
+		address		=> DATA_ROM_ADDR,
+		data		=> (others => '0'),
+		enable		=> '1',
+		wren		=> '0',
+		cs		=> '1',
+		q		=> DATA_ROM_Q
 	);
 	
 	DATA_RAM_ADDR_A <= "000" & DP(7 downto 0) when VER(2)='0' else DP;

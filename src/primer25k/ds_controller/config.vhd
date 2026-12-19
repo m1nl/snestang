@@ -10,14 +10,12 @@ package board_config is
 
     constant VENDOR : vendor_t := VENDOR_GOWIN;
 
-    constant MCU_SERV : boolean := true;
-
     constant SDRAM_3CH : boolean := true;
     constant BSRAM_BRAM : boolean := false;
     constant BSRAM_CACHE : boolean := true;
 
     constant CHIP_DSPn : boolean := true;
-    constant CHIP_GSU  : boolean := false;
+    constant CHIP_GSU  : boolean := true;
 
     constant CONTROLLER_SNES   : boolean := false;
     constant CONTROLLER_DS2    : boolean := true;
@@ -25,7 +23,7 @@ package board_config is
 
     constant SDRAM_DATA_WIDTH : integer := 16;
     constant SDRAM_ROW_WIDTH  : integer := 13;
-    constant SDRAM_16M        : boolean := true;
+    constant SDRAM_16M        : boolean := false;
 
     constant SNES_FREQ  : integer := 21_484_400;
     constant PIXEL_FREQ : integer := 74_250_000;

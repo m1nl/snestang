@@ -37,7 +37,7 @@ SRCS = $D/verilator/test_loader.v $D/verilator/sdr_chip_model.v \
 	$D/verilator/spram.v \
 	$D/snestang_top.v $D/rst_sync.v $D/main.v \
 	$D/ppuhoam.v $D/ppuoam.v $D/ppusprbuf.v $D/ppucgram.v \
-	$D/smc_parser.v $D/mega138k/vram.v $(GHDL_SRCS)
+	$D/smc_parser.v $(GHDL_SRCS)
 
 # Optional compile-time default; at runtime use: ./Vsnestang_top -r roms/game.hex
 ifneq ($(ROM_FILE),)

@@ -1,0 +1,79 @@
+# Run from the repository root with tclsh tests/gowin_boards.tcl.
+# Collect the actual Gowin source order without launching synthesis.
+proc set_device {args} {}
+proc set_option {args} {}
+proc run {args} {}
+proc add_file {args} {
+    set path [lindex $args end]
+    if {![file exists $path]} { error "Missing build input $path" }
+    lappend ::files $path
+}
+
+proc read_file {path} {
+    set channel [open $path]
+    set contents [read $channel]
+    close $channel
+    return $contents
+}
+
+proc check_config {dir} {
+    set header [read_file $dir/config.vh]
+    set package [read_file $dir/config.vhd]
+    foreach {line key value} [regexp -all -inline {constant\s+(\w+)\s*:\s*boolean\s*:=\s*(true|false)} $package] {
+        set enabled [regexp -line [format {^`define\s+%s\M} $key] $header]
+        if {$enabled != ($value eq "true")} { error "$dir disagrees on $key" }
+    }
+
+    set cst [read_file $dir/snestang.cst]
+    foreach {line net pin} [regexp -line -all -inline {^IO_LOC\s+"([^"]+)"\s+(\w+);} $cst] {
+        if {[info exists pins($net)] || [info exists used($pin)]} { error "$dir duplicates $net or $pin" }
+        set pins($net) $pin
+        set used($pin) 1
+    }
+    foreach net {sd_clk sd_cmd sd_dat0 sd_dat1 sd_dat2 sd_dat3 flash_spi_cs_n flash_spi_clk
+                 flash_spi_miso flash_spi_mosi flash_spi_wp_n flash_spi_hold_n led[0] led[1]} {
+        if {![info exists pins($net)]} { error "$dir missing $net" }
+    }
+}
+
+proc check_board {board pad cpu} {
+    set argv [list $board $pad]
+    if {$cpu ne "serv"} { lappend argv $cpu }
+    set argc [llength $argv]
+    set ::files {}
+    source build.tcl
+
+    set dir src/$board/[expr {$pad eq "ds2" ? "ds" : "snes"}]_controller
+    foreach name {config.vh config.vhd snestang.cst} {
+        if {"$dir/$name" ni $::files} { error "Wrong $name for $board $pad" }
+    }
+    if {$cpu eq "serv"} { check_config $dir }
+
+    # Elaborate the board wiring and selected IOSys. Skip unrelated mixed-language IP.
+    set rtl {}
+    foreach path $::files {
+        if {[regexp {/(iosys_[^/]+|snestang_top|sdram_cl2_3ch|bsram_cache|rst_sync|controller_snes|controller_ds2|dualshock_controller)\.s?v$} $path]} {
+            lappend rtl $path
+        }
+    }
+    set cmd [list iverilog -g2012 -I$dir -s snestang_top]
+    set code [exec {*}$cmd -E -o - {*}$rtl]
+    if {![regexp {\m(iosys_\w+)\s*#\([^;]+\)\s+iosys\s*\(} $code -> selected] ||
+        $selected ne "iosys_$cpu" || "src/iosys/iosys_$cpu.v" ni $rtl} {
+        error "Incorrect MCU selection for $board $pad $cpu"
+    }
+    exec {*}$cmd -i -tnull {*}$rtl
+    puts "PASS $board $pad $cpu"
+}
+
+foreach board {primer25k console60k} {
+    foreach pad {snes ds2} {
+        foreach cpu {serv bl616} {
+            check_board $board $pad $cpu
+        }
+        if {![catch {check_board $board $pad picorv32} message] ||
+            $message ne "$board supports serv (default) or bl616"} {
+            error "Expected $board to reject PicoRV32 before synthesis"
+        }
+    }
+}

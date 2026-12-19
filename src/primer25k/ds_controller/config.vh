@@ -2,8 +2,6 @@
 `define GOWIN
 `define PRIMER
 
-`define MCU_SERV
-
 `define SDRAM_3CH
 // `define BSRAM_BRAM
 `define BSRAM_CACHE

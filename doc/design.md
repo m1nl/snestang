@@ -55,7 +55,7 @@ For FPGA implementation, we want as few separate clock domains as possible, beca
 * `mclk`: ~21.5Mhz, for everything other than HDMI or SDRAM, including CPU, PPU, SMP, SD card and etc. 
   * CPU/PPU runs slightly faster than intended for synchronization with HDMI. See below ("SNES video to HDMI") for how we stay in sync.
   * Sound DSP/SMP is enabled with a CE signal at 4.096Mhz. So it runs roughtly once every 5-6 mclk cycles.
-* `fclk`: SDRAM clock at ~86Mhz (64.8Mhz for Mega 138K). This is exactly 4x of mclk and generated from the same PLL. So they are related clocks and domain-crossing is easier.
+* `fclk`: SDRAM clock at ~86 MHz. This is exactly 4x of mclk and generated from the same PLL. So they are related clocks and domain-crossing is easier.
 
 ## Timings
 
@@ -121,8 +121,6 @@ cpureq1 REQ  RAS  CAS  DATA                         ; takes 2 cycles
 cpureq2                REQ [BUB] RAS  CAS  DATA     ; takes an extra cycle as CPU RAS always happen when clkref=0
 ```
 
-For the Mega 138K Pro, we use a double-channel SDRAM controller running at 64.8Mhz, and puts the VRAM in FPGA BRAM. It operates similarly. For details, see comments in `sdram_cl2_2ch.v`
-
 ## Memory Layout
 
 SNES memory layout roughly looks likes this,
@@ -161,7 +159,7 @@ The approach I chose was to let HDMI generate pixels at 74.25Mhz from a multi-li
 
 The iosys is a RV32I RISC-V soft processor (PicoRV32) that handles input and output related tasks for SNESTang, including file systems, on-screen-display menu, ROM loading into SNES, configuration options, BSRAM backup/restore and etc. The idea is that although we pay the price of using some FPGA area for the soft processor (about 2K LUT), it actually uses less resources than implementing the functionalities with Verilog directly. Moreover the LUT usage does not grow as we add more functionality to the firmware. Compared with using an external MCU for these tasks (the route chosen by MIST), this approach does not require extra hardware and is much easier to set up to the end user.
 
-Iosys loads its firmware from the onboard SPI flash chip, at address 0x500000 (5MB) for 256KB, out of the bitstream range for both Primer 25K and Mega 138K. Right now the firmware is about 70KB in size.
+Iosys loads its firmware from the onboard SPI flash chip, at address 0x500000 (5MB) for 256KB, out of the bitstream range for Primer 25K. Right now the firmware is about 70KB in size.
 
 Here are the resource/peripherals available for the iosys. Most are accessible through memory-mapped I/O in firmware.
 * **SPI flash**. Firmware loading is done by the `spiflash.v` module at startup.

@@ -5,31 +5,62 @@
     <Version>5</Version>
     <Device name="GW5A-25A" pn="GW5A-LV25LQ144C1/I0">gw5a25a-036</Device>
     <FileList>
-        <File path="src/65C816/ALU.v" type="file.verilog" enable="1"/>
-        <File path="src/65C816/AddSubBCD.v" type="file.verilog" enable="1"/>
-        <File path="src/65C816/AddrGen.v" type="file.verilog" enable="1"/>
-        <File path="src/65C816/BCDAdder.v" type="file.verilog" enable="1"/>
-        <File path="src/65C816/P65C816.v" type="file.verilog" enable="1"/>
-        <File path="src/65C816/adder4.v" type="file.verilog" enable="1"/>
-        <File path="src/65C816/bit_adder.v" type="file.verilog" enable="1"/>
-        <File path="src/65C816/common.sv" type="file.verilog" enable="1"/>
-        <File path="src/65C816/mcode.sv" type="file.verilog" enable="1"/>
-        <File path="src/CEGen.v" type="file.verilog" enable="1"/>
-        <File path="src/SNES.v" type="file.verilog" enable="1"/>
-        <File path="src/chip/DSP/DSP_LHRomMap.v" type="file.verilog" enable="1"/>
-        <File path="src/chip/DSP/DSPn.v" type="file.verilog" enable="1"/>
-        <File path="src/chip/DSP/OBC1.v" type="file.verilog" enable="1"/>
-        <File path="src/chip/DSP/SRTC.v" type="file.verilog" enable="1"/>
-        <File path="src/chip/DSP/dsp_data_ram.v" type="file.verilog" enable="1"/>
-        <File path="src/controller_adapter.sv" type="file.verilog" enable="1"/>
-        <File path="src/controller_ds2.sv" type="file.verilog" enable="1"/>
-        <File path="src/controller_snes.v" type="file.verilog" enable="1"/>
-        <File path="src/cpu.v" type="file.verilog" enable="1"/>
-        <File path="src/dsp.v" type="file.verilog" enable="1"/>
+        <File path="src/mistle_gw5a_25/config.vh" type="file.verilog" enable="1"/>
+        <File path="src/mistle_gw5a_25/config.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/snestang_top.v" type="file.verilog" enable="1"/>
+        <File path="src/mistle_gw5a_25/snestang.cst" type="file.cst" enable="1"/>
+        <File path="src/snes2hdmi.v" type="file.verilog" enable="1"/>
+        <File path="src/mistle_gw5a_25/gowin_pll_27.v" type="file.verilog" enable="1"/>
+        <File path="src/mistle_gw5a_25/gowin_pll_hdmi.v" type="file.verilog" enable="1"/>
+        <File path="src/mistle_gw5a_25/gowin_pll_snes.v" type="file.verilog" enable="1"/>
+        <File path="src/sdram_cl2_3ch.v" type="file.verilog" enable="1"/>
+        <File path="src/bsram_cache.v" type="file.verilog" enable="1"/>
+        <File path="src/mistle/mcu_spi.v" type="file.verilog" enable="1"/>
+        <File path="src/mistle/hid.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/iosys_serv.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/simplespimaster.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/simpleuart.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/spi_master.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/spiflash.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/textdisp.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/textdisp_ram.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/servile/servile.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/servile/servile_mux.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/servile/servile_arbiter.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_aligner.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_alu.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_bufreg.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_bufreg2.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_compdec.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_csr.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_ctrl.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_debug.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_decode.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_immdec.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_mem_if.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_rf_if.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_rf_ram.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_rf_ram_if.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_rf_top.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_state.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_synth_wrapper.v" type="file.verilog" enable="1"/>
+        <File path="src/iosys/serv/rtl/serv_top.v" type="file.verilog" enable="1"/>
+        <File path="src/rst_sync.v" type="file.verilog" enable="1"/>
+        <File path="src/dpram.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/spram.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/dpram_difclk.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/65C816/ALU.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/65C816/AddSubBCD.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/65C816/AddrGen.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/65C816/BCDAdder.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/65C816/MCode.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/65C816/P65816_pkg.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/65C816/P65C816.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/CPU.v" type="file.verilog" enable="1"/>
         <File path="src/dual_clk_fifo.v" type="file.verilog" enable="1"/>
         <File path="src/dualshock_controller.v" type="file.verilog" enable="1"/>
         <File path="src/gowin_dpb_cgram.v" type="file.verilog" enable="1"/>
-        <File path="src/gowin_dpb_hoam.v" type="file.verilog" enable="1"/>
+        <File path="src/gowin_sp_hoam.v" type="file.verilog" enable="1"/>
         <File path="src/gowin_dpb_oam.v" type="file.verilog" enable="1"/>
         <File path="src/hdmi2/audio_clock_regeneration_packet.sv" type="file.verilog" enable="1"/>
         <File path="src/hdmi2/audio_info_frame.sv" type="file.verilog" enable="1"/>
@@ -41,47 +72,44 @@
         <File path="src/hdmi2/serializer.sv" type="file.verilog" enable="1"/>
         <File path="src/hdmi2/source_product_description_info_frame.sv" type="file.verilog" enable="1"/>
         <File path="src/hdmi2/tmds_channel.sv" type="file.verilog" enable="1"/>
-        <File path="src/iosys/gowin_dpb_menu.v" type="file.verilog" enable="1"/>
-        <File path="src/iosys/iosys_picorv32.v" type="file.verilog" enable="1"/>
-        <File path="src/iosys/picorv32.v" type="file.verilog" enable="1"/>
-        <File path="src/iosys/simplespimaster.v" type="file.verilog" enable="1"/>
-        <File path="src/iosys/simpleuart.v" type="file.verilog" enable="1"/>
-        <File path="src/iosys/spi_master.v" type="file.verilog" enable="1"/>
-        <File path="src/iosys/spiflash.v" type="file.verilog" enable="1"/>
-        <File path="src/iosys/textdisp.v" type="file.verilog" enable="1"/>
         <File path="src/main.v" type="file.verilog" enable="1"/>
-        <File path="src/mega138k/vram.v" type="file.verilog" enable="1"/>
-        <File path="src/mega138k/vram_spb.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle/hid.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle/mcu_spi.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle_gw5a_25/config.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle_gw5a_25/gowin_pll_27.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle_gw5a_25/gowin_pll_hdmi.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle_gw5a_25/gowin_pll_snes.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle_gw5a_25/sdram_cl2_3ch.v" type="file.verilog" enable="1"/>
-        <File path="src/pll_init.v" type="file.verilog" enable="1"/>
-        <File path="src/ppu.v" type="file.verilog" enable="1"/>
         <File path="src/ppucgram.v" type="file.verilog" enable="1"/>
-        <File path="src/ppuhoam.v" type="file.verilog" enable="1"/>
         <File path="src/ppuoam.v" type="file.verilog" enable="1"/>
+        <File path="src/ppuhoam.v" type="file.verilog" enable="1"/>
+        <File path="src/ppusprbuf.v" type="file.verilog" enable="1"/>
+        <File path="src/PPU_PKG.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/PPU.vhd" type="file.vhdl" enable="1"/>
         <File path="src/smc_parser.v" type="file.verilog" enable="1"/>
-        <File path="src/smp.v" type="file.verilog" enable="1"/>
-        <File path="src/snes2hdmi.v" type="file.verilog" enable="1"/>
-        <File path="src/bsram_cache.v" type="file.verilog" enable="1"/>
-        <File path="src/snestang_top.v" type="file.verilog" enable="1"/>
-        <File path="src/rst_sync.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/_spc700_package.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/addrgen.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/addsub.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/alu.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/bcdadj.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/mcode.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/muldiv.v" type="file.verilog" enable="1"/>
-        <File path="src/spc700/spc700.v" type="file.verilog" enable="1"/>
-        <File path="src/swram.v" type="file.verilog" enable="1"/>
+        <File path="src/CPU_components.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SNES.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/controller_adapter.sv" type="file.verilog" enable="1"/>
+        <File path="src/controller_ds2.sv" type="file.verilog" enable="1"/>
+        <File path="src/controller_snes.v" type="file.verilog" enable="1"/>
+        <File path="src/usb_hid_host/rtl/usb_hid_host.sv" type="file.verilog" enable="1"/>
+        <File path="src/usb_hid_host/rtl/ukp.sv" type="file.verilog" enable="1"/>
+        <File path="src/usb_hid_host/rtl/hid.sv" type="file.verilog" enable="1"/>
+        <File path="src/usb_hid_host/rtl/usb_hid_host_rom.v" type="file.verilog" enable="1"/>
+        <File path="src/SMP.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/ALU.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/AddSub.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/AddrGen.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/BCDAdj.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/MCode.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/MulDiv.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/SPC700.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SPC700/SPC700_pkg.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/CEGen.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/DSP.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/DSP_PKG.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/chip/DSP/DSP_LHRomMap.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/chip/DSP/DSPn.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/chip/DSP/OBC1.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/chip/SRTC.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/chip/GSU/GSUMap.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/chip/GSU/GSU_PKG.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/chip/GSU/GSU.vhd" type="file.vhdl" enable="1"/>
+        <File path="src/SWRAM.vhd" type="file.vhdl" enable="1"/>
         <File path="src/uart_tx_V2.v" type="file.verilog" enable="1"/>
-        <File path="src/mistle_gw5a_25/snestang.cst" type="file.cst" enable="1"/>
-        <File path="src/mistle_gw5a_25/mcu.sdc" type="file.sdc" enable="0"/>
-        <File path="src/snestang.sdc" type="file.sdc" enable="1"/>
+        <File path="src/snestang_mistle.sdc" type="file.sdc" enable="1"/>
     </FileList>
 </Project>

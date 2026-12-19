@@ -12,12 +12,10 @@
 `endif
 
 `ifndef VERILATOR
-`ifndef MEGA
 `ifndef PRIMER
 `ifndef NANO
 `ifndef LATTICE
-`error "Need to define VERILATOR, MEGA, PRIMER, NANO or LATTICE"
-`endif
+`error "Need to define VERILATOR, PRIMER, NANO or LATTICE"
 `endif
 `endif
 `endif
@@ -900,8 +898,8 @@ sdram_snes sdram(
 
     // IOSys risc-v softcore
 `ifdef MCU_BL616
-    .rv_addr(), .rv_din(), .rv_dout(),
-    .rv_req(), .rv_req_ack(), .rv_ds(), .rv_we()
+    .rv_addr(22'b0), .rv_din(16'b0), .rv_dout(),
+    .rv_req(1'b0), .rv_req_ack(), .rv_ds(2'b0), .rv_we(1'b0)
 `else
     .rv_addr({rv_addr[22:2], rv_word}), .rv_din(rv_word ? rv_wdata[31:16] : rv_wdata[15:0]), .rv_dout(rv_sdram_dout),
     .rv_req(rv_req), .rv_req_ack(rv_sdram_req_ack), .rv_ds(rv_ds), .rv_we(rv_wstrb != 0)
@@ -1128,13 +1126,23 @@ snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ)) s2h (
 
 `ifdef MCU_BL616
 
+// The companion owns storage. Keep the FPGA off the SD and flash buses.
+assign {sd_clk, sd_cmd, sd_dat1, sd_dat2, sd_dat3} = 5'bz;
+assign {flash_spi_cs_n, flash_spi_mosi, flash_spi_clk, flash_spi_wp_n, flash_spi_hold_n} = 5'bz;
+
+wire [15:0] bl616_hid1, bl616_hid2;
+wire [7:0] bl616_loading;
+assign hid1 = bl616_hid1[11:0];
+assign hid2 = bl616_hid2[11:0];
+assign loading = bl616_loading[0];
+
 iosys_bl616 #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)) iosys (
     .clk(mclk), .hclk(hclk), .resetn(iosys_resetn),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
-    .joy1(joy1_mapped), .joy2(joy2_mapped), .hid1(hid1), .hid2(hid2),
+    .joy1(joy1_mapped), .joy2(joy2_mapped), .hid1(bl616_hid1), .hid2(bl616_hid2),
     .uart_tx(UART_TXD), .uart_rx(UART_RXD),
-    .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid)
+    .rom_loading(bl616_loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid)
 );
 
 `else

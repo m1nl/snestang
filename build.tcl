@@ -1,8 +1,8 @@
 if {$argc == 0} {
-    puts "Usage: $argv0 <device> [<controller>] [<mcu>]"
-    puts "          device: nano20k, primer25k, mega60k, mega138k, console60k"
+    puts "Usage: $argv0 <device> \[<controller>\] \[<mcu>\]"
+    puts "          device: nano20k, primer25k, mistle_gw5a_25, console60k"
     puts "      controller: snes, ds2"
-    puts "             mcu: bl616, picorv32, serv"
+    puts "             mcu: serv (default), bl616, picorv32 (except primer25k and console60k)"
     puts "Note: nano20k supports both controllers simultaneously, so build with just: gw_sh build.tcl nano20k"
     exit 1
 }
@@ -18,6 +18,10 @@ if {$argc >= 3} {
     set mcu [lindex $argv 2]
 } else {
     set mcu "serv"
+}
+
+if {($dev eq "primer25k" || $dev eq "console60k") && $mcu eq "picorv32"} {
+    error "$dev supports serv (default) or bl616"
 }
 
 # process $dev and $controller
@@ -46,7 +50,6 @@ if {$dev eq "nano20k"} {
     } else {
         error "Unknown controller $controller"
     }
-    add_file -type verilog "src/snestang_top.v"
     add_file -type verilog "src/snes2hdmi.v"
     add_file -type verilog "src/primer25k/gowin_pll_27.v"
     add_file -type verilog "src/primer25k/gowin_pll_hdmi.v"
@@ -70,58 +73,25 @@ if {$dev eq "nano20k"} {
     add_file -type verilog "src/mistle/mcu_spi.v"
     add_file -type verilog "src/mistle/hid.v"
     set_option -output_base_name snestang_${dev}
-} elseif {$dev eq "mega60k"} {
-    set_device GW5AT-LV60PG484AC1/I0 -device_version B
-    if {$controller eq "snes"} {
-        add_file src/mega60k/config_snescontroller.v
-        add_file -type cst "src/mega60k/snestang_snescontroller.cst"
-    } elseif {$controller eq "ds2"} {
-        add_file src/mega60k/config.v
-        add_file -type cst "src/mega60k/snestang.cst"
-    } else {
-        error "Unknown controller $controller"
-    }
-    add_file -type verilog "src/snes2hdmi.v"
-    add_file -type verilog "src/primer25k/gowin_pll_27.v"
-    add_file -type verilog "src/primer25k/gowin_pll_hdmi.v"
-    add_file -type verilog "src/primer25k/gowin_pll_snes.v"
-    add_file -type verilog "src/sdram_cl2_3ch.v"
-    set_option -output_base_name snestang_${dev}_${controller}
-} elseif {$dev eq "mega138k"} {
-    set_device GW5AST-LV138FPG676AES -device_version B
-    if {$controller eq "snes"} {
-        add_file src/mega138k/config_snescontroller.v
-        add_file -type cst "src/mega138k/snestang_snescontroller.cst"
-    } elseif {$controller eq "ds2"} {
-        add_file src/mega138k/config.v
-        add_file -type cst "src/mega138k/snestang.cst"
-    } else {
-        error "Unknown controller $controller"
-    }
-    add_file -type verilog "src/snes2hdmi.v"
-    add_file -type verilog "src/mega138k/gowin_pll_27.v"
-    add_file -type verilog "src/mega138k/gowin_pll_hdmi.v"
-    add_file -type verilog "src/mega138k/gowin_pll_snes.v"
-    add_file -type verilog "src/mega138k/sdram_cl2_2ch.v"
-    add_file -type verilog "src/mega138k/vram.v"
-    add_file -type verilog "src/mega138k/vram_spb.v"
-    set_option -output_base_name snestang_${dev}_${controller}
 } elseif {$dev eq "console60k"} {
     set_device GW5AT-LV60PG484AC1/I0 -device_version B
     if {$controller eq "snes"} {
-        add_file src/console60k/config_snescontroller.v
-        add_file -type cst "src/console60k/snestang_snescontroller.cst"
+        add_file "src/console60k/snes_controller/config.vh"
+        add_file -type vhdl "src/console60k/snes_controller/config.vhd"
+        add_file -type cst "src/console60k/snes_controller/snestang.cst"
     } elseif {$controller eq "ds2"} {
-        add_file src/console60k/config.v
-        add_file -type cst "src/console60k/snestang.cst"
+        add_file "src/console60k/ds_controller/config.vh"
+        add_file -type vhdl "src/console60k/ds_controller/config.vhd"
+        add_file -type cst "src/console60k/ds_controller/snestang.cst"
     } else {
         error "Unknown controller $controller"
     }
     add_file -type verilog "src/snes2hdmi.v"
-    add_file -type verilog "src/primer25k/gowin_pll_27.v"
-    add_file -type verilog "src/primer25k/gowin_pll_hdmi.v"
-    add_file -type verilog "src/primer25k/gowin_pll_snes.v"
+    add_file -type verilog "src/console60k/gowin_pll_27.v"
+    add_file -type verilog "src/console60k/gowin_pll_hdmi.v"
+    add_file -type verilog "src/console60k/gowin_pll_snes.v"
     add_file -type verilog "src/sdram_cl2_3ch.v"
+    add_file -type verilog "src/bsram_cache.v"
     set_option -output_base_name snestang_${dev}_${controller}
 } else {
     error "Unknown device $dev"
@@ -173,6 +143,11 @@ if {$mcu eq "bl616"} {
     add_file -type verilog "src/iosys/serv/rtl/serv_top.v"
 } else {
     error "Unknown MCU $mcu"
+}
+
+# The selected iosys source defines the MCU macro used by the top level.
+if {$dev eq "primer25k" || $dev eq "console60k"} {
+    add_file -type verilog "src/snestang_top.v"
 }
 
 add_file -type verilog "src/rst_sync.v"
@@ -248,8 +223,6 @@ if {$dev eq "nano20k"} {
 } else {
     add_file -type sdc "src/snestang.sdc"
 }
-
-add_file -type gao -disable "src/mega138k/snestang.gao"
 
 set_option -synthesis_tool gowinsynthesis
 set_option -top_module snestang_top

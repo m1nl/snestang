@@ -10,6 +10,18 @@ On IcePi-Zero boards, USB 2.0 HID support runs entirely in FPGA gateware through
 
 On IcePi-Zero, the first player uses the second USB port, the one closer to the PCB edge, for easier physical access. The other USB port is for the second player.
 
+### IcePi-Zero and IcePi-Zero XL LEDs
+
+| LED | Indication |
+| --- | --- |
+| 0 | SDRAM initialized |
+| 1 | Cartridge loading |
+| 2 | Cartridge loaded and SNES out of reset |
+| 3 | Player 2 gamepad reported on USB port 0 |
+| 4 | Player 1 gamepad reported on USB port 1 |
+
+The player LEDs light on the first complete USB gamepad report and clear on disconnect or USB reset. All five LEDs use 25% duty cycle, including in the menu.
+
 ## GSU (Super FX) support
 
 [MiSTle GW5A-25](src/mistle_gw5a_25) devboard and [IcePi-Zero](src/icepi-zero) support the GSU (Super FX) chip thanks to the cache implementation. All GSU games work except **DOOM**, which hangs randomly. The suspected cause is its need for predictable memory-access timing; this has not been confirmed.

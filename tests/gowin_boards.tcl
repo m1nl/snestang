@@ -30,6 +30,11 @@ proc check_config {dir} {
         set pins($net) $pin
         set used($pin) 1
     }
+    if {[string match "src/nano20k*" $dir]} {
+        foreach {net pin} {s0 87 s1 88 led[0] 15 led[1] 16} {
+            if {$pins($net) ne $pin} { error "$dir expected $net on pin $pin" }
+        }
+    }
     foreach net {sd_clk sd_cmd sd_dat0 sd_dat1 sd_dat2 sd_dat3 flash_spi_cs_n flash_spi_clk
                  flash_spi_miso flash_spi_mosi flash_spi_wp_n flash_spi_hold_n led[0] led[1]} {
         if {![info exists pins($net)]} { error "$dir missing $net" }

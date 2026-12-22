@@ -10,6 +10,10 @@ For the full MiSTle framework, follow the build guide in [MiSTle-Dev/snescore](h
 
 The [Companion pin assignments](src/nano20k/mistle_controller/snestang.cst) use FPGA pins 41 (MOSI), 42 (MISO), 54 (clock), 56 (chip select) and 51 (inactive IRQ).
 
+Both Nano builds use the NanoMig button layout. Reset (pin 87) restarts SERV and the SNES. User (pin 88) sends **Select + Right** to SERV only. Tap it to toggle the OSD with the default firmware shortcut.
+
+LED 0 (pin 15) lights when the board is ready. LED 1 (pin 16) lights when a cartridge is loaded and the SNES is out of reset. Both LEDs are active-low and stay steadily lit while their status is active.
+
 ### USB support
 
 On IcePi-Zero boards, USB 2.0 HID support runs entirely in FPGA gateware through [usb_hid_host](https://github.com/m1nl/usb_hid_host), supporting low-speed and full-speed devices. See the [IcePi-Zero Minimig USB support notes](https://github.com/m1nl/icepi-zero-minimig#usb-support) for details about device compatibility and limitations.

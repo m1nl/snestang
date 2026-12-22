@@ -10,6 +10,7 @@ module nano20k_mistle_tb;
 
   snestang_top dut (
       .s0     (1'b0),
+      .s1     (1'b0),
       .mcu_ss (ss),
       .mcu_clk(sclk),
       .mcu_din(mosi)

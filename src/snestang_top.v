@@ -49,9 +49,12 @@ module snestang_top #(
 `else
     input s0,
 `endif
+`ifdef NANO
+    input s1,
+`endif
 
     // UART
-    input UART_RXD,
+    input  UART_RXD,
     output UART_TXD,
 
     // HDMI TX
@@ -65,9 +68,9 @@ module snestang_top #(
 
     // LED
 `ifdef LATTICE
-    output wire [4:0] led,
+    output [4:0] led,
 `else
-    output wire [1:0] led,
+    output [1:0] led,
 `endif
 
     // MicroSD
@@ -80,7 +83,7 @@ module snestang_top #(
 
     // SPI flash
     output flash_spi_cs_n,          // chip select
-    input flash_spi_miso,           // master in slave out
+    input  flash_spi_miso,          // master in slave out
     output flash_spi_mosi,          // master out slave in
 `ifndef LATTICE
     output flash_spi_clk,           // spi clock
@@ -92,41 +95,41 @@ module snestang_top #(
     // snes controllers
     output joy1_strb,
     output joy1_clk,
-    input joy1_data,
+    input  joy1_data,
     output joy2_strb,
     output joy2_clk,
-    input joy2_data,
+    input  joy2_data,
 `endif
 
 `ifdef CONTROLLER_DS2
     // dualshock controllers
     output ds_clk,
-    input ds_miso,
+    input  ds_miso,
     output ds_mosi,
     output ds_cs,
     output ds_clk2,
-    input ds_miso2,
+    input  ds_miso2,
     output ds_mosi2,
     output ds_cs2,
 `endif
 
 `ifdef CONTROLLER_USB_HID
     // Two USB HID gamepads; each port is connected directly to USB D+/D-.
-    inout [1:0] usb_dp,
-    inout [1:0] usb_dn,
+    inout  [1:0] usb_dp,
+    inout  [1:0] usb_dn,
     output [1:0] usb_pull_dp,
     output [1:0] usb_pull_dn,
 `endif
 
 `ifdef CONTROLLER_MISTLE
     // FPGA Companion
-    input wire mcu_din,
-    output wire mcu_dout,
-    input wire mcu_clk,
-    input wire mcu_ss,
-    output wire mcu_intn,
+    input  mcu_din,
+    output mcu_dout,
+    input  mcu_clk,
+    input  mcu_ss,
+    output mcu_intn,
 `ifndef NANO
-    input wire mcu_spare,
+    input  mcu_spare,
 `endif
 `endif
 
@@ -141,10 +144,10 @@ module snestang_top #(
     output O_sdram_cas_n,           // columns address select
     output O_sdram_ras_n,           // row address select
     output O_sdram_wen_n,           // write enable
-    inout [SDRAM_DATA_WIDTH-1:0] IO_sdram_dq,       // bidirectional SDRAM data bus
-    output [SDRAM_ROW_WIDTH-1:0] O_sdram_addr,     // multiplexed SDRAM row/column address
-    output [SDRAM_DATA_WIDTH/8-1:0] O_sdram_dqm,       //
-    output [1:0] O_sdram_ba         // 4 banks
+    inout  [SDRAM_DATA_WIDTH-1:0]   IO_sdram_dq,    // bidirectional SDRAM data bus
+    output [SDRAM_ROW_WIDTH-1:0]    O_sdram_addr,   // multiplexed SDRAM row/column address
+    output [SDRAM_DATA_WIDTH/8-1:0] O_sdram_dqm,
+    output [1:0]                    O_sdram_ba      // 4 banks
 );
 
 // Clock signals
@@ -171,6 +174,11 @@ wire sdram_ready;
 wire resetn, fclk_resetn;
 wire hclk_resetn, uclk_resetn, sdram_resetn;
 wire iosys_resetn = resetn & ~s0;
+`ifdef NANO
+wire loader_resetn = iosys_resetn;
+`else
+wire loader_resetn = resetn;
+`endif
 wire reset = ~resetn;
 
 `ifdef VERILATOR
@@ -409,7 +417,13 @@ generate for (joy_idx = 0; joy_idx < 2; joy_idx = joy_idx + 1) begin : joy_chord
     assign joy_snes_mapped[joy_idx] = map_joy_chords(snes_raw, snes_chord_q[1], snes_chord_q[0], snes_chord_active_q);
 end endgenerate
 
-wire [11:0] joy1_mapped = joy_mapped[0], joy2_mapped = joy_mapped[1];
+`ifdef NANO
+// SERV checks for an exact Select + Right match. Leave the game input alone.
+wire [11:0] joy1_mapped = s1 ? 12'h084 : joy_mapped[0];
+`else
+wire [11:0] joy1_mapped = joy_mapped[0];
+`endif
+wire [11:0] joy2_mapped = joy_mapped[1];
 wire [11:0] joy1_snes_mapped = joy_snes_mapped[0], joy2_snes_mapped = joy_snes_mapped[1];
 
 wire pause_snes_for_frame_sync;
@@ -927,8 +941,8 @@ smc_parser smc (
     .header_finished(header_finished)
 );
 
-always @(posedge mclk, negedge resetn) begin
-    if (~resetn) begin
+always @(posedge mclk, negedge loader_resetn) begin
+    if (~loader_resetn) begin
         loader_addr <= 0;
         loading_r <= 0;
         loaded <= 0;
@@ -1364,6 +1378,10 @@ always @(posedge hclk)
 
 wire running = snes_resetn && loaded && !loading;
 assign led = {pad_seen, running, loading, sdram_ready} & {5{led_pwm == 2'b00}};
+`elsif NANO
+// Active-low status LEDs.
+wire running = snes_resetn && loaded && !loading;
+assign led = ~{running, resetn};
 `elsif LED_N
 assign led[0] = ~resetn;
 assign led[1] = ~loaded;

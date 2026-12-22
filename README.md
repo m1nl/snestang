@@ -59,6 +59,27 @@ At a high level, the work since [`fbd8217`](https://github.com/m1nl/snestang/com
 4. Added MiSTle board support and adapted the build, memory, HDMI, and audio paths for Gowin and Lattice ECP5 targets. Simulation was restored for the mixed Verilog/VHDL design.
 5. Added an IcePi-Zero project and connected the USB HID host to its USB ports.
 
+## Building all SERV bitstreams
+
+Initialize the submodules and run `./build.sh` with Gowin `gw_sh` and Lattice Diamond `diamondc` on your `PATH`. The example uses `gowin_wrap` to supply the Gowin tools.
+
+```sh
+git submodule update --init --recursive
+~/bin/gowin_wrap ./build.sh
+```
+
+The script puts nine bitstreams in `dist/` after all builds succeed. It does not program any hardware.
+
+| Board | Controller variants | Format |
+| --- | --- | --- |
+| Nano 20K | SNES and DS2 together, or external MiSTle Companion | `.fs` |
+| Primer 25K and Console 60K | Separate SNES and DS2 builds for each board | `.fs` |
+| MiSTle GW5A-25 | MiSTle | `.fs` |
+| IcePi-Zero | USB HID | `.bit` |
+| IcePi-Zero XL | USB HID and MiSTle together | `.bit` |
+
+Filenames use `git describe --tags --always --dirty` by default. Pass `--version NAME` to set the filename label or `--copy-only` to package existing outputs without running the build tools. Copy-only mode cannot verify the version or MCU of existing files.
+
 ## Flashing IcePi-Zero
 
 First, get `firmware.bin` from the forked [SNESTang firmware repository](https://github.com/m1nl/snestang-firmware) and flash it at offset `0x500000`:

@@ -2,7 +2,13 @@
 
 This project is based on [SNESTang by nand2mario](https://github.com/nand2mario/snestang). The [IcePi-Zero](src/icepi-zero) variant is nicknamed **SNESPi** and provides in-FPGA USB 2.0 HID support using the [usb_hid_host core](https://github.com/m1nl/usb_hid_host).
 
-For a MiSTle-compatible build, follow the build guide in [MiSTle-Dev/snescore](https://github.com/MiSTle-Dev/snescore/).
+For the full MiSTle framework, follow the build guide in [MiSTle-Dev/snescore](https://github.com/MiSTle-Dev/snescore/).
+
+### Tang Nano 20K controllers
+
+`gw_sh build.tcl nano20k` supports SNES and DS2 controllers together. For two gamepads via an external FPGA Companion, run `gw_sh build.tcl nano20k mistle`. It produces `impl/pnr/snestang_nano20k_mistle.fs`. SERV still handles the menu, ROM loading, SD card and flash.
+
+The [Companion pin assignments](src/nano20k/mistle_controller/snestang.cst) use FPGA pins 41 (MOSI), 42 (MISO), 54 (clock), 56 (chip select) and 51 (inactive IRQ).
 
 ### USB support
 

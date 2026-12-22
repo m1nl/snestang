@@ -120,12 +120,14 @@ module snestang_top #(
 
 `ifdef CONTROLLER_MISTLE
     // FPGA Companion
-    input mcu_din,
-    output mcu_dout,
-    input mcu_clk,
-    input mcu_ss,
-    output mcu_intn,
-    input mcu_spare,
+    input wire mcu_din,
+    output wire mcu_dout,
+    input wire mcu_clk,
+    input wire mcu_ss,
+    output wire mcu_intn,
+`ifndef NANO
+    input wire mcu_spare,
+`endif
 `endif
 
 `ifdef LATTICE

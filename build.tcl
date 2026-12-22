@@ -1,9 +1,9 @@
 if {$argc == 0} {
     puts "Usage: $argv0 <device> \[<controller>\] \[<mcu>\]"
     puts "          device: nano20k, primer25k, mistle_gw5a_25, console60k"
-    puts "      controller: snes, ds2"
+    puts "      controller: snes, ds2 (primer25k and console60k), mistle (nano20k)"
     puts "             mcu: serv (default), bl616, picorv32 (except primer25k and console60k)"
-    puts "Note: nano20k supports both controllers simultaneously, so build with just: gw_sh build.tcl nano20k"
+    puts "Note: nano20k defaults to SNES and DS2 together. Use gw_sh build.tcl nano20k mistle for external Companion input."
     exit 1
 }
 
@@ -27,16 +27,22 @@ if {($dev eq "primer25k" || $dev eq "console60k") && $mcu eq "picorv32"} {
 # process $dev and $controller
 if {$dev eq "nano20k"} {
     set_device GW2AR-LV18QN88C8/I7 -device_version C
-    add_file "src/nano20k/config.vh"
-    add_file -type vhdl "src/nano20k/config.vhd"
+    if {$controller eq "mistle"} {
+        if {$mcu ne "serv"} { error "nano20k mistle requires serv" }
+        set config_dir "src/nano20k/mistle_controller"
+        set_option -output_base_name snestang_nano20k_mistle
+    } else {
+        set config_dir "src/nano20k"
+        set_option -output_base_name snestang_nano20k
+    }
+    add_file "$config_dir/config.vh"
+    add_file -type vhdl "$config_dir/config.vhd"
     add_file -type verilog "src/snestang_top.v"
     add_file -type verilog "src/snes2hdmi_nano.v"
-    add_file -type cst "src/nano20k/snestang.cst"
+    add_file -type cst "$config_dir/snestang.cst"
     add_file -type verilog "src/nano20k/gowin_pll_hdmi.v"
     add_file -type verilog "src/nano20k/gowin_pll_snes.v"
     add_file -type verilog "src/nano20k/sdram_nano.v"
-    # nano20k supports both controllers simultaneously
-    set_option -output_base_name snestang_${dev}
 } elseif {$dev eq "primer25k"} {
     set_device GW5A-LV25MG121NC1/I0 -device_version A
     if {$controller eq "snes"} {
@@ -70,8 +76,6 @@ if {$dev eq "nano20k"} {
     add_file -type verilog "src/mistle_gw5a_25/gowin_pll_snes.v"
     add_file -type verilog "src/sdram_cl2_3ch.v"
     add_file -type verilog "src/bsram_cache.v"
-    add_file -type verilog "src/mistle/mcu_spi.v"
-    add_file -type verilog "src/mistle/hid.v"
     set_option -output_base_name snestang_${dev}
 } elseif {$dev eq "console60k"} {
     set_device GW5AT-LV60PG484AC1/I0 -device_version B
@@ -95,6 +99,11 @@ if {$dev eq "nano20k"} {
     set_option -output_base_name snestang_${dev}_${controller}
 } else {
     error "Unknown device $dev"
+}
+
+if {$controller eq "mistle"} {
+    add_file -type verilog "src/mistle/mcu_spi.v"
+    add_file -type verilog "src/mistle/hid.v"
 }
 
 if {$mcu eq "bl616"} {
@@ -217,7 +226,7 @@ add_file -type vhdl "src/SWRAM.vhd"
 add_file -type verilog "src/uart_tx_V2.v"
 
 if {$dev eq "nano20k"} {
-    add_file -type sdc "src/nano20k/snestang.sdc"
+    add_file -type sdc "$config_dir/snestang.sdc"
 } elseif {$controller eq "mistle"} {
     add_file -type sdc "src/snestang_mistle.sdc"
 } else {

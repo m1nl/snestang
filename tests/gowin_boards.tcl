@@ -43,7 +43,14 @@ proc check_board {board pad cpu} {
     set ::files {}
     source build.tcl
 
-    set dir src/$board/[expr {$pad eq "ds2" ? "ds" : "snes"}]_controller
+    set dir src/$board
+    if {$pad ne ""} { append dir /[expr {$pad eq "ds2" ? "ds" : $pad}]_controller }
+    if {$board eq "nano20k" && [lsearch -all -inline $::files *.sdc] ne "$dir/snestang.sdc"} {
+        error "Expected one Nano timing file for $dir"
+    }
+    foreach file {src/mistle/mcu_spi.v src/mistle/hid.v} {
+        if {($file in $::files) != ($pad eq "mistle")} { error "Wrong $file selection for $board $pad" }
+    }
     foreach name {config.vh config.vhd snestang.cst} {
         if {"$dir/$name" ni $::files} { error "Wrong $name for $board $pad" }
     }
@@ -52,7 +59,7 @@ proc check_board {board pad cpu} {
     # Elaborate the board wiring and selected IOSys. Skip unrelated mixed-language IP.
     set rtl {}
     foreach path $::files {
-        if {[regexp {/(iosys_[^/]+|snestang_top|sdram_cl2_3ch|bsram_cache|rst_sync|controller_snes|controller_ds2|dualshock_controller)\.s?v$} $path]} {
+        if {[regexp {/(iosys_[^/]+|snestang_top|sdram_cl2_3ch|sdram_nano|bsram_cache|rst_sync|controller_snes|controller_ds2|dualshock_controller|mistle/mcu_spi|mistle/hid)\.s?v$} $path]} {
             lappend rtl $path
         }
     }
@@ -65,6 +72,9 @@ proc check_board {board pad cpu} {
     exec {*}$cmd -i -tnull {*}$rtl
     puts "PASS $board $pad $cpu"
 }
+
+check_board nano20k "" serv
+check_board nano20k mistle serv
 
 foreach board {primer25k console60k} {
     foreach pad {snes ds2} {

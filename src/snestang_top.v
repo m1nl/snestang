@@ -157,8 +157,10 @@ module snestang_top #(
 wire mclk /* synthesis syn_keep = 1 */;                      // SNES master clock; frequency depends on board configuration
 wire fclk /* synthesis syn_keep = 1 */;                      // Fast clock for SDRAM
 wire fclk_p /* synthesis syn_keep = 1 */;                    // phase-shifted fast clock for the SDRAM pins
-wire clk27 /* synthesis syn_keep = 1 */;                     // 27Mhz for hdmi clock generation
-wire hclk5 /* synthesis syn_keep = 1 */;                     // HDMI serializer clock, 5x the 74.25 MHz pixel clock
+`ifndef LATTICE
+wire clk27 /* synthesis syn_keep = 1 */;                     // Gowin HDMI PLL reference
+`endif
+wire hclk5 /* synthesis syn_keep = 1 */;                     // HDMI serializer clock, 5x the pixel clock
 wire hclk /* synthesis syn_keep = 1 */;
 
 // Board-specific 60 MHz USB clock. Supply it from a PLL when USB HID is enabled.
@@ -202,17 +204,16 @@ always @(posedge sys_clk)
 // Clocks for Lattice ECP5
 ecp5_pll pll_snes (
     .clkin(sys_clk),
-    .clkout0(uclk),
     .clkout1(mclk),
     .clkout2(fclk),
-    .clkout3(clk27),
     .locked(pll_snes_lock)
 );
 
 ecp5_hdmi_pll pll_hdmi (
-    .clkin(clk27),
+    .clkin(sys_clk),
     .clkout0(hclk5),
     .clkout1(hclk),
+    .clkout2(uclk),
     .locked(pll_hdmi_lock)
 );
 
@@ -296,6 +297,11 @@ gowin_pll_hdmi pll_hdmi (
 rst_sync resets (
     .clk_mclk(mclk), .clk_fclk(fclk), .clk_hclk(hclk), .clk_uclk(uclk),
     .pll_snes_lock(pll_snes_lock), .pll_hdmi_lock(pll_hdmi_lock),
+`ifdef LATTICE
+    .pll_usb_lock(pll_hdmi_lock),
+`else
+    .pll_usb_lock(pll_snes_lock),
+`endif
     .sdram_ready(sdram_ready),
     .rst_mclk_n(resetn), .rst_fclk_n(fclk_resetn),
     .rst_hclk_n(hclk_resetn), .rst_uclk_n(uclk_resetn),
@@ -1169,11 +1175,11 @@ wire       tmds_clk_n;
 wire [2:0] tmds_d_n;
 `endif
 
-// Shorten Gowin horizontal blanking by three pixels for 60.109 Hz at 74.25 MHz.
+// Keep the HDMI frame slightly longer than a 262-line NTSC field.
 `ifdef GOWIN
-localparam H_TOTAL_720P = 1647;
+localparam H_TOTAL_720P = 1647;  // 60.109 Hz at 74.25 MHz
 `else
-localparam H_TOTAL_720P = 1650;
+localparam H_TOTAL_720P = 1597;  // 60.113 Hz at 72 MHz on IcePi
 `endif
 snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ), .H_TOTAL_720P(H_TOTAL_720P)) s2h (
     .clk(mclk), .resetn(resetn), .pixel_resetn(hclk_resetn), .snes_refresh(refresh),

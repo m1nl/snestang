@@ -19,6 +19,7 @@ package board_config is
 
     constant CONTROLLER_SNES   : boolean := false;
     constant CONTROLLER_DS2    : boolean := true;
+    constant CONTROLLER_USB_HID : boolean := true;
     constant CONTROLLER_MISTLE : boolean := false;
 
     constant SDRAM_DATA_WIDTH : integer := 16;

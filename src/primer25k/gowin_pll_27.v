@@ -7,13 +7,14 @@
 //Device Version: A
 //Created Time: Sun Dec 24 21:50:00 2023
 
-module gowin_pll_27 (clkout0, lock, clkin);
-
-output clkout0;
-input clkin;
-
-output lock;
-wire clkout1;
+module gowin_pll_27 #(
+    parameter USB_CLOCK = 0
+) (
+    output wire clkout0,
+    output wire lock,
+    input wire clkin,
+    output wire clkout1
+);
 wire clkout2;
 wire clkout3;
 wire clkout4;
@@ -58,8 +59,10 @@ PLLA PLLA_inst (
 defparam PLLA_inst.FCLKIN = "50";
 defparam PLLA_inst.IDIV_SEL = 1;
 defparam PLLA_inst.FBDIV_SEL = 1;
-defparam PLLA_inst.ODIV0_SEL = 50;
-defparam PLLA_inst.ODIV1_SEL = 8;
+// Only CLKOUT0 supports a fractional divider. With USB, use 1350 / 22.5
+// for 60 MHz and move the 27 MHz HDMI reference to CLKOUT1.
+defparam PLLA_inst.ODIV0_SEL = USB_CLOCK ? 22 : 50;
+defparam PLLA_inst.ODIV1_SEL = USB_CLOCK ? 50 : 8;
 defparam PLLA_inst.ODIV2_SEL = 8;
 defparam PLLA_inst.ODIV3_SEL = 8;
 defparam PLLA_inst.ODIV4_SEL = 8;
@@ -67,9 +70,9 @@ defparam PLLA_inst.ODIV5_SEL = 8;
 defparam PLLA_inst.ODIV6_SEL = 8;
 defparam PLLA_inst.MDIV_SEL = 27;
 defparam PLLA_inst.MDIV_FRAC_SEL = 0;
-defparam PLLA_inst.ODIV0_FRAC_SEL = 0;
+defparam PLLA_inst.ODIV0_FRAC_SEL = USB_CLOCK ? 4 : 0;
 defparam PLLA_inst.CLKOUT0_EN = "TRUE";
-defparam PLLA_inst.CLKOUT1_EN = "FALSE";
+defparam PLLA_inst.CLKOUT1_EN = USB_CLOCK ? "TRUE" : "FALSE";
 defparam PLLA_inst.CLKOUT2_EN = "FALSE";
 defparam PLLA_inst.CLKOUT3_EN = "FALSE";
 defparam PLLA_inst.CLKOUT4_EN = "FALSE";

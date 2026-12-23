@@ -229,6 +229,8 @@ if {$dev eq "nano20k"} {
     add_file -type sdc "$config_dir/snestang.sdc"
 } elseif {$controller eq "mistle"} {
     add_file -type sdc "src/snestang_mistle.sdc"
+} elseif {$dev eq "console60k"} {
+    add_file -type sdc "src/console60k/snestang.sdc"
 } else {
     add_file -type sdc "src/snestang.sdc"
 }

@@ -115,10 +115,13 @@ module snestang_top #(
 
 `ifdef CONTROLLER_USB_HID
     // Two USB HID gamepads; each port is connected directly to USB D+/D-.
-    inout  [1:0] usb_dp,
-    inout  [1:0] usb_dn,
-    output [1:0] usb_pull_dp,
-    output [1:0] usb_pull_dn,
+    inout wire [1:0] usb_dp,
+    inout wire [1:0] usb_dn,
+`ifdef LATTICE
+    // IcePi drives its pull resistors. Console 60K has fixed pull-downs.
+    output wire [1:0] usb_pull_dp,
+    output wire [1:0] usb_pull_dn,
+`endif
 `endif
 
 `ifdef CONTROLLER_MISTLE
@@ -252,18 +255,34 @@ gowin_pll_snes pll_snes (
 // Clocks for other Gowin boards
 wire pll_27_lock, pll_hdmi_core_lock;
 assign pll_hdmi_lock = pll_27_lock & pll_hdmi_core_lock;
+wire pll_snes_core_lock;
+`ifdef CONTROLLER_USB_HID
+// rst_sync releases USB reset from the SNES lock, so wait for both PLLs.
+assign pll_snes_lock = pll_snes_core_lock & pll_27_lock;
+`else
+assign pll_snes_lock = pll_snes_core_lock;
+`endif
 gowin_pll_snes pll_snes (
     .clkout0(mclk),             // 21.4844
     .clkout1(fclk),
     .clkout2(fclk_p),
-    .lock(pll_snes_lock),
+    .lock(pll_snes_core_lock),
     .clkin(sys_clk)             // 50 Mhz input
 );
 
 // HDMI clocks
-gowin_pll_27 pll_27 (
+gowin_pll_27
+`ifdef CONTROLLER_USB_HID
+    #(.USB_CLOCK(1))
+`endif
+pll_27 (
     .clkin(sys_clk),
+`ifdef CONTROLLER_USB_HID
+    .clkout0(uclk),
+    .clkout1(clk27),
+`else
     .clkout0(clk27),
+`endif
     .lock(pll_27_lock)
 );
 gowin_pll_hdmi pll_hdmi (
@@ -1000,8 +1019,10 @@ wire [1:0] game_a, game_b, game_x, game_y, game_sel, game_sta;
 wire [7:0] game_extra;
 wire [11:0] usb_game_buttons [0:1];
 
+`ifdef LATTICE
 assign usb_pull_dp = 2'b00;
 assign usb_pull_dn = 2'b00;
+`endif
 
 usb_hid_host #(
     .PORTS(2), .FULL_SPEED(1), .KEYBOARD_SUPPORT(0), .MOUSE_SUPPORT(0), .GAME_SUPPORT(1), .SWAP_AB_XY(1),

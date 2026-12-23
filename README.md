@@ -16,7 +16,9 @@ LED 0 (pin 15) lights when the board is ready. LED 1 (pin 16) lights when a cart
 
 ### USB support
 
-On IcePi-Zero boards, USB 2.0 HID support runs entirely in FPGA gateware through [usb_hid_host](https://github.com/m1nl/usb_hid_host), supporting low-speed and full-speed devices. See the [IcePi-Zero Minimig USB support notes](https://github.com/m1nl/icepi-zero-minimig#usb-support) for details about device compatibility and limitations.
+On IcePi-Zero and Tang Console 60K boards, [usb_hid_host](https://github.com/m1nl/usb_hid_host) runs in the FPGA and supports low-speed and full-speed USB HID gamepads. See the [IcePi-Zero Minimig USB support notes](https://github.com/m1nl/icepi-zero-minimig#usb-support) for details about device compatibility and limitations.
+
+On Console 60K, both builds include the two onboard USB-A ports. Run `gw_sh build.tcl console60k snes` for USB and SNES controllers or `gw_sh build.tcl console60k ds2` for USB and DualShock 2. USB-A1 (J15) controls player 1 and USB-A2 (J16) controls player 2. Each player can use either pad or press buttons on both at once.
 
 On IcePi-Zero, the first player uses the second USB port, the one closer to the PCB edge, for easier physical access. The other USB port is for the second player.
 
@@ -77,7 +79,8 @@ The script puts nine bitstreams in `dist/` after all builds succeed. It does not
 | Board | Controller variants | Format |
 | --- | --- | --- |
 | Nano 20K | SNES and DS2 together, or external MiSTle Companion | `.fs` |
-| Primer 25K and Console 60K | Separate SNES and DS2 builds for each board | `.fs` |
+| Primer 25K | SNES or DS2 | `.fs` |
+| Console 60K | USB HID + SNES or USB HID + DS2 | `.fs` |
 | MiSTle GW5A-25 | MiSTle | `.fs` |
 | IcePi-Zero | USB HID | `.bit` |
 | IcePi-Zero XL | USB HID and MiSTle together | `.bit` |

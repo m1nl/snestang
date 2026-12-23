@@ -35,6 +35,11 @@ proc check_config {dir} {
             if {$pins($net) ne $pin} { error "$dir expected $net on pin $pin" }
         }
     }
+    if {[string match "src/console60k/*" $dir]} {
+        foreach {net pin} {usb_dp[0] M15 usb_dn[0] M16 usb_dp[1] H13 usb_dn[1] G13} {
+            if {$pins($net) ne $pin} { error "$dir expected $net on pin $pin" }
+        }
+    }
     foreach net {sd_clk sd_cmd sd_dat0 sd_dat1 sd_dat2 sd_dat3 flash_spi_cs_n flash_spi_clk
                  flash_spi_miso flash_spi_mosi flash_spi_wp_n flash_spi_hold_n led[0] led[1]} {
         if {![info exists pins($net)]} { error "$dir missing $net" }
@@ -64,6 +69,9 @@ proc check_board {board pad cpu} {
     # Elaborate the board wiring and selected IOSys. Skip unrelated mixed-language IP.
     set rtl {}
     foreach path $::files {
+        if {$board eq "console60k" && [string match "src/usb_hid_host/rtl/*" $path]} {
+            lappend rtl $path
+        }
         if {[regexp {/(iosys_[^/]+|snestang_top|sdram_cl2_3ch|sdram_nano|bsram_cache|rst_sync|controller_snes|controller_ds2|dualshock_controller|mistle/mcu_spi|mistle/hid)\.s?v$} $path]} {
             lappend rtl $path
         }
@@ -75,6 +83,19 @@ proc check_board {board pad cpu} {
         error "Incorrect MCU selection for $board $pad $cpu"
     }
     exec {*}$cmd -i -tnull {*}$rtl
+    if {$board eq "console60k"} {
+        if {[lsearch -all -inline $::files *.sdc] ne "src/console60k/snestang.sdc" || [string first "usb_pull_" $code] >= 0} {
+            error "Incorrect USB constraints or pull controls for $dir"
+        }
+        set channel [file tempfile sim]
+        close $channel
+        try {
+            exec iverilog -g2012 -i -I$dir -s console60k_usb_tb -o $sim {*}$rtl tests/console60k_usb_tb.sv
+            puts [exec vvp $sim]
+        } finally {
+            file delete $sim
+        }
+    }
     puts "PASS $board $pad $cpu"
 }
 

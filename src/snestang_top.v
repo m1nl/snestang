@@ -354,6 +354,7 @@ wire  [7:0] ARAM_D;
 wire        GSU_ACTIVE;
 wire        GSU_RAM_ACCESS;
 wire        GSU_ROM_ACCESS;
+wire        gsu_turbo;
 
 wire BLEND = 1'b0;
 wire PAL   = 1'b0; // we do support NTSC only
@@ -550,7 +551,7 @@ main #(
 
     .TURBO(1'b0), .DSP_FREQ(1'b0),
 
-    .GSU_TURBO(1'b0), .GSU_FASTROM(1'b1), .SUFAMI_SWAP(1'b0), .CC_DIP(8'd0),
+    .GSU_TURBO(gsu_turbo), .GSU_FASTROM(1'b1), .SUFAMI_SWAP(1'b0), .CC_DIP(8'd0),
 
     .MSU_TRACK_MOUNTING(1'b0), .MSU_TRACK_MISSING(1'b0), .MSU_AUDIO_STOP(1'b0),
     .MSU_AUDIO_SECTOR(22'd0), .MSU_AUDIO_LOOP_INDEX(32'd0),
@@ -1217,6 +1218,7 @@ wire [7:0] bl616_loading;
 assign hid1 = bl616_hid1[11:0];
 assign hid2 = bl616_hid2[11:0];
 assign loading = bl616_loading[0];
+assign gsu_turbo = 1'b0;
 
 iosys_bl616 #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)) iosys (
     .clk(mclk), .hclk(hclk), .resetn(iosys_resetn),
@@ -1233,6 +1235,7 @@ iosys_bl616 #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)) iosys (
 `ifdef MCU_SERV
 iosys_serv
 `else
+assign gsu_turbo = 1'b0;
 iosys_picorv32
 `endif
     #(
@@ -1248,6 +1251,9 @@ iosys_picorv32
 
     .joy1(joy1_mapped), .joy2(joy2_mapped),
 
+`ifdef MCU_SERV
+    .gsu_turbo(gsu_turbo),
+`endif
     .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid), .rom_do_ready(loader_do_ready),
 
     .rv_valid(rv_valid), .rv_ready(rv_ready), .rv_addr(rv_addr),
@@ -1358,6 +1364,8 @@ end
 `endif      // MCU_BL616
 
 `else       // VERILATOR
+
+assign gsu_turbo = 1'b0;
 
 // test loader with embedded rom
 test_loader test_loader (

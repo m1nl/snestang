@@ -36,11 +36,7 @@ The player LEDs light on the first complete USB gamepad report and clear on disc
 
 ## GSU (Super FX) support
 
-[MiSTle GW5A-25](src/mistle_gw5a_25) devboard and [IcePi-Zero](src/icepi-zero) support the GSU (Super FX) chip thanks to the cache implementation. All GSU games work except **DOOM**, which hangs randomly. The suspected cause is its need for predictable memory-access timing; this has not been confirmed.
-
-**Star Fox** and **Super Mario World 2: Yoshi's Island** both work—two standout titles that make GSU support worthwhile on their own.
-
-[IcePi-Zero XL](src/icepi-zero-xl) uses BRAM-backed memory for GSU instead of the cache-backed SDRAM path. **DOOM is expected to work there** with the more predictable memory timing.
+[MiSTle GW5A-25](src/mistle_gw5a_25), [IcePi-Zero](src/icepi-zero) and [IcePi-Zero XL](src/icepi-zero-xl) use the same [BSRAM cache](src/verilator/README.bsram_cache.md) for Super FX games such as **Star Fox** and **Super Mario World 2: Yoshi's Island**. The GSU save region bypasses the cache so SERV can read it directly from SDRAM.
 
 ## Controller buttons
 

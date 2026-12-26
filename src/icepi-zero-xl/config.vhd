@@ -13,7 +13,6 @@ package board_config is
     constant MCU_SERV : boolean := true;
 
     constant SDRAM_3CH : boolean := true;
-    constant BSRAM_BRAM : boolean := true;
     constant CHIP_DSPn : boolean := true;
     constant CHIP_GSU  : boolean := true;
 

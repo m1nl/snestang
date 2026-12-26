@@ -38,7 +38,7 @@ if {$dev eq "nano20k"} {
     add_file "$config_dir/config.vh"
     add_file -type vhdl "$config_dir/config.vhd"
     add_file -type verilog "src/snestang_top.v"
-    add_file -type verilog "src/snes2hdmi_nano.v"
+    add_file -type verilog "src/snes2hdmi.v"
     add_file -type cst "$config_dir/snestang.cst"
     add_file -type verilog "src/nano20k/gowin_pll_hdmi.v"
     add_file -type verilog "src/nano20k/gowin_pll_snes.v"

@@ -5,6 +5,7 @@ package board_config is
     type vendor_t is (VENDOR_LATTICE, VENDOR_GOWIN);
     constant VENDOR : vendor_t := VENDOR_LATTICE;  -- Lattice is more generic
     constant CHIP_GSU : boolean := true;
+    constant DSP_PACK_DATA_ROM : boolean := false;
     constant SNES_FREQ : integer := 21_484_400;
 end package board_config;
 

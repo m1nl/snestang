@@ -133,7 +133,7 @@ module tb_sdram_3ch_shared;
     wire [15:0] rv_dout;
     wire refreshing,ready;
     wire [23:0] total_refresh;
-    sdram_snes_gsu #(.BSRAM_DONE_DELAY(DONE_DELAY),.ROM_DONE_DELAY(ROM_DELAY)) dut(.*);
+    sdram_snes #(.BSRAM_DONE_DELAY(DONE_DELAY),.ROM_DONE_DELAY(ROM_DELAY)) dut(.*);
     test_sdram #(.ROW_BITS(ROW_BITS)) chip(
         .clk(~clk), .addr(SDRAM_A), .ba(SDRAM_BA), .dqm(SDRAM_DQM),
         .cs_n(SDRAM_nCS), .ras_n(SDRAM_nRAS), .cas_n(SDRAM_nCAS),
@@ -355,7 +355,18 @@ module tb_sdram_3ch_shared;
             $fatal(1,"Independent ARAM/refresh progress failed");
         release dut.need_refresh;
         rom_finish(previous_rom_done,16'hc396);
+        if(bsram_req_ack!==old_ack) $fatal(1,"GSU BSRAM overtook GSU ROM");
         bs_finish(previous_done,16'ha55a);
+
+        // SNES DMA reads cartridge RAM while the GSU fetches from ROM.
+        frame_start(); previous_done=bsram_done; previous_rom_done=rom_done;
+        bsram_gsu=0; bsram_req=~bsram_req;
+        rom_gsu=1; rom_req=~rom_req;
+        tick();
+        if(dut.port[0]!==dut.PORT_BSRAM) $fatal(1,"GSU ROM overtook SNES BSRAM");
+        bs_finish(previous_done,16'ha55a);
+        rom_finish(previous_rom_done,16'hc396);
+        bsram_gsu=1;
 
         // Sustained GSU ROM reads must yield to a pending RV request.
         frame_start(); rv_addr=22'h80; rv_req=~rv_req;

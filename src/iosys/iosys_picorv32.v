@@ -134,6 +134,11 @@ always @(posedge clk, negedge resetn) begin
         end
 
         if (flash_loading) begin
+            // Keep the last byte on the bus until SDRAM acknowledges its write.
+            if (flash_addr == FIRMWARE_SIZE-1 && !flash_wr && rv_ready) begin
+                flash_loading <= 0;
+                flash_loaded <= 1;
+            end
             if (flash_out_strb) begin
                 flash_addr <= flash_next_addr;
                 flash_d <= flash_dout;
@@ -145,11 +150,6 @@ always @(posedge clk, negedge resetn) begin
                 2'b10: flash_wstrb <= 4'b0100;
                 2'b11: flash_wstrb <= 4'b1000;
                 endcase
-
-                if (flash_next_addr == FIRMWARE_SIZE-1) begin
-                    flash_loading <= 0;
-                    flash_loaded <= 1;
-                end
             end
         end
     end

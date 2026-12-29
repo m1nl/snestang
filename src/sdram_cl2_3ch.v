@@ -389,7 +389,7 @@ reg        rst_done;
 `ifdef VERILATOR
 localparam integer RST_DELAY = 0;
 `else
-localparam integer RST_DELAY = (200 * FREQ) / 1000000;  // 200us
+localparam integer RST_DELAY = (64'd200 * FREQ) / 1_000_000;  // 200us
 `endif
 
 always @(posedge clk, negedge resetn) begin

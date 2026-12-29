@@ -354,7 +354,7 @@ wire        GSU_RAM_ACCESS;
 wire        GSU_ROM_ACCESS;
 wire        gsu_turbo;
 
-wire BLEND = 1'b0;
+wire BLEND = 1'b1;
 wire PAL   = 1'b0; // we do support NTSC only
 
 wire [7:0] R_OUT  /*verilator public*/;

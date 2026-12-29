@@ -21,7 +21,8 @@ module iosys_serv #(
     parameter        FREQ = 21_477_000,
     parameter [14:0] COLOR_LOGO = 15'b00000_10101_00000,
     parameter [15:0] CORE_ID = 1,   // 1: nestang, 2: snestang
-    parameter        UART = 0
+    parameter        UART = 0,
+    parameter        ENABLE_REBOOT = 0
 ) (
     input clk,                      // SNES mclk
     input hclk,                     // HDMI clock
@@ -34,6 +35,8 @@ module iosys_serv #(
     output [14:0] overlay_color,    // BGR5
     input [11:0] joy1,              // joystick 1: (R L X A RT LT DN UP START SELECT Y B)
     input [11:0] joy2,              // joystick 2
+
+    output reg reboot_request,
 
     // ROM loading interface
     output reg rom_loading,         // 0-to-1 loading starts, 1-to-0 loading is finished
@@ -193,7 +196,9 @@ wire        spiflash_reg_byte_sel = ext_valid && (ext_addr == 8'h70);
 wire        spiflash_reg_word_sel = ext_valid && (ext_addr == 8'h74);
 wire        spiflash_reg_ctrl_sel = ext_valid && (ext_addr == 8'h78);
 
-assign ext_ready = textdisp_reg_char_sel || simpleuart_reg_div_sel ||
+wire        reboot_reg_sel = ENABLE_REBOOT && ext_valid && (ext_addr == 8'h90);
+
+assign ext_ready = reboot_reg_sel || textdisp_reg_char_sel || simpleuart_reg_div_sel ||
             romload_reg_ctrl_sel || romload_reg_data_ready || joystick_reg_sel || time_reg_sel || cycle_reg_sel || id_reg_sel ||
             (simpleuart_reg_dat_sel && !simpleuart_reg_dat_wait) ||
             ((simplespimaster_reg_byte_sel || simplespimaster_reg_word_sel) && !simplespimaster_reg_wait) ||
@@ -306,6 +311,14 @@ assign romload_stream_sel = wb_ext_stb && wb_ext_adr[31];
 
 assign wb_ext_rdt = ext_rdata;
 assign wb_ext_ack = ext_ready;
+
+// 0x4000_0090 is write-only. Set bit 0 to hold PROGRAMN low until reconfiguration.
+always @(posedge clk, negedge resetn) begin
+    if (!resetn)
+        reboot_request <= 1'b0;
+    else if (reboot_reg_sel && ext_wstrb[0] && ext_wdata[0])
+        reboot_request <= 1'b1;
+end
 
 // text display @ 0x0200_0000
 textdisp #(.COLOR_LOGO(COLOR_LOGO)) disp (

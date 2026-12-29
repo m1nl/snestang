@@ -99,6 +99,11 @@ openFPGALoader -b icepi-zero --write-flash path/to/core.bit
 
 Replace `path/to/core.bit` with the path to the built bitstream. Flash the firmware before using the core.
 
+On IcePi-Zero and IcePi-Zero XL, SERV can reload the FPGA from SPI flash
+by writing `1` to the write-only register at `0x40000090`. Only the low
+address byte is decoded on the peripheral bus. This requires v1.4 wiring
+or a 470 Ω resistor between TP7 and R48 pad 2 on v1.3.
+
 ## Development and credits
 
 The [design notes](doc/design.md) describe the original SNESTang architecture. The [Verilator harness](verilator) provides simulation support.

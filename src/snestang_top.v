@@ -136,6 +136,8 @@ module snestang_top #(
 
 `ifdef LATTICE
     input flash_spi_clk_ts,
+    inout wire programn_v13,
+    inout wire programn_v14,
 `endif
 
     // SDRAM
@@ -177,6 +179,14 @@ wire sdram_ready;
 wire resetn, fclk_resetn;
 wire hclk_resetn, uclk_resetn, sdram_resetn;
 wire iosys_resetn = resetn & ~s0;
+
+`ifdef LATTICE
+// LPF OPENDRAIN releases both PROGRAMN pins when the SERV request is low.
+wire reboot_request;
+assign programn_v13 = ~reboot_request;
+assign programn_v14 = ~reboot_request;
+`endif
+
 `ifdef NANO
 wire loader_resetn = iosys_resetn;
 `else
@@ -1178,6 +1188,7 @@ iosys_picorv32
 `endif
     #(
 `ifdef LATTICE
+        .ENABLE_REBOOT(1),
         .COLOR_LOGO(15'b11111_10100_10111),  // SNESPi lavender (#B8A0F8), BGR555
 `endif
         .CORE_ID(CORE_ID), .FREQ(SNES_FREQ)
@@ -1191,6 +1202,9 @@ iosys_picorv32
 
 `ifdef MCU_SERV
     .gsu_turbo(gsu_turbo),
+`ifdef LATTICE
+    .reboot_request(reboot_request),
+`endif
 `endif
     .rom_loading(loading), .rom_do(loader_do), .rom_do_valid(loader_do_valid), .rom_do_ready(loader_do_ready),
 

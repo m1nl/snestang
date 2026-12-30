@@ -1169,7 +1169,7 @@ assign hid2 = bl616_hid2[11:0];
 assign loading = bl616_loading[0];
 assign gsu_turbo = 1'b0;
 
-iosys_bl616 #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ)) iosys (
+iosys_bl616 #(.CORE_ID(CORE_ID), .FREQ(SNES_FREQ), .FX_LOGO(USE_GSU)) iosys (
     .clk(mclk), .hclk(hclk), .resetn(iosys_resetn),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
@@ -1191,6 +1191,8 @@ iosys_picorv32
 `ifdef LATTICE
         .ENABLE_REBOOT(1),
         .COLOR_LOGO(15'b11111_10100_10111),  // SNESPi lavender (#B8A0F8), BGR555
+`elsif MCU_SERV
+        .FX_LOGO(USE_GSU),
 `endif
         .CORE_ID(CORE_ID), .FREQ(SNES_FREQ)
     ) iosys (

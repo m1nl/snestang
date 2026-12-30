@@ -10,7 +10,8 @@
 module iosys_bl616 #(
     parameter FREQ=21_477_000,
     parameter [14:0] COLOR_LOGO=15'b00000_10101_00000,
-    parameter [15:0] CORE_ID=1      // 1: nestang, 2: snestang
+    parameter [15:0] CORE_ID=1,     // 1: nestang, 2: snestang
+    parameter FX_LOGO=0
 )
 (
     input clk,                      // main logic clock
@@ -378,7 +379,7 @@ end
 wire [31:0] reg_char_di = {8'b0, x_wr, y_wr, char_wr};
 wire [3:0] reg_char_we = {4{we}};
 
-textdisp #(.COLOR_LOGO(COLOR_LOGO)) disp (
+textdisp #(.COLOR_LOGO(COLOR_LOGO), .FX_LOGO(FX_LOGO)) disp (
     .clk(clk), .hclk(hclk), .resetn(resetn),
     .x(overlay_x), .y(overlay_y), .color(overlay_color),
     .reg_char_di(reg_char_di), .reg_char_we(reg_char_we)

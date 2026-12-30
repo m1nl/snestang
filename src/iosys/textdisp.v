@@ -19,6 +19,8 @@ module textdisp(
 
 // BGR555
 parameter [14:0] COLOR_LOGO    = 15'b00000_10011_11111;
+parameter        FX_LOGO       = 0;
+localparam [14:0] LOGO_INK      = FX_LOGO ? 15'b00101_11000_00010 : COLOR_LOGO;  // FX green (#10C028)
 localparam [14:0] COLOR_BACK    = 15'b00000_00000_00000;
 `ifdef LATTICE
 localparam [14:0] COLOR_TEXT    = 15'b11110_11101_11100;    // cool off-white (#E0E8F0)
@@ -52,7 +54,7 @@ wire [6:0] text_char = reg_char_di[6:0];
 // $000-$37F: Character buffer RAM (32*28)
 // $380-$3FD: Logo ROM (14*9 bytes)
 // $400-$7FF: Font ROM
-textdisp_ram text_disp_ram_0 (
+textdisp_ram #(.FX_LOGO(FX_LOGO)) text_disp_ram_0 (
     .clka(clk),
     .addra({1'b0, text_y, text_x}),
     .wrena(reg_char_we[0] && cmd == 2'd0),
@@ -89,7 +91,7 @@ always @* begin             // address and output logic
     OUTPUT: begin
         mem_addr_b = {1'b0, y[7:3], x[7:3]};
         if (logo_active)
-            color = mem_do_b[logo_xoff] ? COLOR_LOGO : COLOR_BACK;
+            color = mem_do_b[logo_xoff] ? LOGO_INK : COLOR_BACK;
         else
             color = mem_do_b[x[2:0]] ? (is_cursor ? COLOR_CURSOR : COLOR_TEXT) : COLOR_BACK;
     end

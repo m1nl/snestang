@@ -22,7 +22,8 @@ module iosys_serv #(
     parameter [14:0] COLOR_LOGO = 15'b00000_10101_00000,
     parameter [15:0] CORE_ID = 1,   // 1: nestang, 2: snestang
     parameter        UART = 0,
-    parameter        ENABLE_REBOOT = 0
+    parameter        ENABLE_REBOOT = 0,
+    parameter        FX_LOGO = 0
 ) (
     input clk,                      // SNES mclk
     input hclk,                     // HDMI clock
@@ -321,7 +322,7 @@ always @(posedge clk, negedge resetn) begin
 end
 
 // text display @ 0x0200_0000
-textdisp #(.COLOR_LOGO(COLOR_LOGO)) disp (
+textdisp #(.COLOR_LOGO(COLOR_LOGO), .FX_LOGO(FX_LOGO)) disp (
     .clk(clk), .hclk(hclk), .resetn(resetn),
     .x(overlay_x), .y(overlay_y), .color(overlay_color),
     .reg_char_we(textdisp_reg_char_sel ? ext_wstrb : 4'b0),

@@ -91,8 +91,10 @@ build_diamond() (
     diamondc build.tcl
 )
 
-build_gowin nano20k
-build_gowin nano20k mistle
+for board in nano20k nano20k_gsu; do
+    build_gowin "$board"
+    build_gowin "$board" mistle
+done
 build_gowin mistle_gw5a_25
 for board in primer25k console60k; do
     build_gowin "$board" snes

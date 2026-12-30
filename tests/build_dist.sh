@@ -50,8 +50,8 @@ chmod +x bin/*
 
 ./build.sh --version test
 files=(dist/*)
-[[ ${#files[@]} == 9 ]]
-for target in nano20k nano20k-mistle mistle_gw5a_25 {primer25k,console60k}-{snes,ds2}; do
+[[ ${#files[@]} == 11 ]]
+for target in {nano20k,nano20k_gsu}{,-mistle} mistle_gw5a_25 {primer25k,console60k}-{snes,ds2}; do
     [[ $(<"dist/snestang-$target-test.fs") == "$target" ]]
 done
 for target in icepi-zero icepi-zero-xl; do

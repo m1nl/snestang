@@ -13,7 +13,7 @@ For the full MiSTle framework, follow the build guide in [MiSTle-Dev/snescore](h
 | Super FX | SNES and DS2 | `gw_sh build.tcl nano20k_gsu` | `snestang_nano20k_gsu.fs` |
 | Super FX | MiSTle Companion | `gw_sh build.tcl nano20k_gsu mistle` | `snestang_nano20k_gsu_mistle.fs` |
 
-The experimental [Nano 20K GSU](src/nano20k_gsu) builds enable Super FX and its BSRAM cache and disable cartridge DSPn. Both have outstanding timing violations and are excluded from `./build.sh`. All four builds retain SNES audio and use SERV for the menu, ROM loading, SD card and flash.
+Choose `nano20k_gsu` for Super FX games and `nano20k` for games that use cartridge DSPn. All four builds retain SNES audio and use SERV for the menu, ROM loading, SD card and flash.
 
 The [Companion pin assignments](src/nano20k/mistle_controller/snestang.cst) use FPGA pins 41 (MOSI), 42 (MISO), 54 (clock), 56 (chip select) and 51 (inactive IRQ).
 
@@ -43,7 +43,7 @@ The player LEDs light on the first complete USB gamepad report and clear on disc
 
 ## GSU (Super FX) support
 
-[MiSTle GW5A-25](src/mistle_gw5a_25), [IcePi-Zero](src/icepi-zero) and [IcePi-Zero XL](src/icepi-zero-xl) use the same [BSRAM cache](src/verilator/README.bsram_cache.md) for Super FX games such as **Star Fox** and **Super Mario World 2: Yoshi's Island**. The GSU save region bypasses the cache so SERV can read it directly from SDRAM.
+[Nano 20K GSU](src/nano20k_gsu), [MiSTle GW5A-25](src/mistle_gw5a_25), [IcePi-Zero](src/icepi-zero) and [IcePi-Zero XL](src/icepi-zero-xl) use the same [BSRAM cache](src/verilator/README.bsram_cache.md) for Super FX games such as **Star Fox** and **Super Mario World 2: Yoshi's Island**. The GSU save region bypasses the cache so SERV can read it directly from SDRAM.
 
 ## Controller buttons
 
@@ -77,11 +77,11 @@ git submodule update --init --recursive
 ~/bin/gowin_wrap ./build.sh
 ```
 
-The script puts nine bitstreams in `dist/` after all builds succeed. It does not program any hardware.
+The script puts 11 bitstreams in `dist/` after all builds succeed. It does not program any hardware.
 
 | Board | Controller variants | Format |
 | --- | --- | --- |
-| Nano 20K | SNES and DS2 together, or external MiSTle Companion | `.fs` |
+| Nano 20K (DSPn and Super FX builds) | SNES and DS2 together, or external MiSTle Companion for each build | `.fs` |
 | Primer 25K | SNES or DS2 | `.fs` |
 | Console 60K | USB HID + SNES or USB HID + DS2 | `.fs` |
 | MiSTle GW5A-25 | MiSTle | `.fs` |

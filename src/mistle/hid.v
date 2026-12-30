@@ -4,7 +4,9 @@
     hid (keyboard, mouse etc) interface to the IO MCU
 */
 
-module mistle_hid (
+module mistle_hid #(
+    parameter SWAP_AB_XY = 0
+) (
     input clk,
     input reset,
 
@@ -36,6 +38,12 @@ module mistle_hid (
   reg [3:0] state;
   reg [7:0] command;
   reg [7:0] device;  // used for joystick
+
+  // Both pads use the same face-button order in the first report byte.
+  wire button_a = SWAP_AB_XY ? data_in[5] : data_in[4];
+  wire button_b = SWAP_AB_XY ? data_in[4] : data_in[5];
+  wire button_x = SWAP_AB_XY ? data_in[7] : data_in[6];
+  wire button_y = SWAP_AB_XY ? data_in[6] : data_in[7];
 
   reg irq_enable;
   reg [5:0] db9_portD;
@@ -135,20 +143,20 @@ module mistle_hid (
                 joystick0[6] <= data_in[1];
                 joystick0[5] <= data_in[2];
                 joystick0[4] <= data_in[3];
-                joystick0[8] <= data_in[4];
-                joystick0[0] <= data_in[5];
-                joystick0[9] <= data_in[6];
-                joystick0[1] <= data_in[7];
+                joystick0[8] <= button_a;
+                joystick0[0] <= button_b;
+                joystick0[9] <= button_x;
+                joystick0[1] <= button_y;
               end
               if (device == 8'd1) begin
                 joystick1[7] <= data_in[0];
                 joystick1[6] <= data_in[1];
                 joystick1[5] <= data_in[2];
                 joystick1[4] <= data_in[3];
-                joystick1[8] <= data_in[4];
-                joystick1[0] <= data_in[5];
-                joystick1[9] <= data_in[6];
-                joystick1[1] <= data_in[7];
+                joystick1[8] <= button_a;
+                joystick1[0] <= button_b;
+                joystick1[9] <= button_x;
+                joystick1[1] <= button_y;
               end
             end
             if (state == 4'd4) begin

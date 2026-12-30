@@ -102,7 +102,7 @@ proc check_board {board pad cpu} {
         set companion [expr {$pad eq "mistle"}]
         if {[regexp {controller_snes\s+joy1_snes} $code] != !$companion ||
             [regexp {controller_ds2\s+joy1_ds2} $code] != !$companion ||
-            [regexp {mistle_hid\s+hid} $code] != $companion} {
+            [regexp {mistle_hid\s*#\(\s*\.SWAP_AB_XY\(1\)\s*\)\s+hid} $code] != $companion} {
             error "Wrong controller configuration for $dir"
         }
         set gsu [expr {$board eq "nano20k_gsu"}]

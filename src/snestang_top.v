@@ -1086,7 +1086,7 @@ mcu_spi mcu (
 
 assign mcu_intn = 1'b1;
 
-mistle_hid hid (
+mistle_hid #(.SWAP_AB_XY(1)) hid (
   .clk(mclk),
   .reset(reset),
 

@@ -31,6 +31,57 @@ set_multicycle_path 0 -hold -end -from [get_nets {vram?_req}] -to [get_clocks {f
 set_multicycle_path 3 -setup -start -from [get_clocks {fclk}] -to [get_clocks {mclk}]
 set_multicycle_path 2 -hold -start -from [get_clocks {fclk}] -to [get_clocks {mclk}]
 
+// P65C816 registers gated by the CPU enable. Keep RDY_IN_DELAYED,
+// OLD_NMI_N, NMI_SYNC, WAIExec and STPExec single-cycle in both directions.
+set_multicycle_path 2 -setup -end -from [get_regs {
+    main/SNES/CPU/P65C816/A_* main/SNES/CPU/P65C816/X_* main/SNES/CPU/P65C816/Y_* main/SNES/CPU/P65C816/SP_*
+    main/SNES/CPU/P65C816/T_* main/SNES/CPU/P65C816/D_* main/SNES/CPU/P65C816/P_* main/SNES/CPU/P65C816/IR_*
+    main/SNES/CPU/P65C816/DR_* main/SNES/CPU/P65C816/PBR_* main/SNES/CPU/P65C816/DBR_* main/SNES/CPU/P65C816/STATE_*
+    main/SNES/CPU/P65C816/oldXF_s* main/SNES/CPU/P65C816/IsResetInterrupt_s* main/SNES/CPU/P65C816/IsNMIInterrupt_s*
+    main/SNES/CPU/P65C816/IsIRQInterrupt_s* main/SNES/CPU/P65C816/GotInterrupt_s* main/SNES/CPU/P65C816/AddrGen/?*
+    main/SNES/CPU/P65C816/MCode/ADDR_*
+}] -to [get_regs {
+    main/SNES/CPU/P65C816/A_* main/SNES/CPU/P65C816/X_* main/SNES/CPU/P65C816/Y_* main/SNES/CPU/P65C816/SP_*
+    main/SNES/CPU/P65C816/T_* main/SNES/CPU/P65C816/D_* main/SNES/CPU/P65C816/P_* main/SNES/CPU/P65C816/IR_*
+    main/SNES/CPU/P65C816/DR_* main/SNES/CPU/P65C816/PBR_* main/SNES/CPU/P65C816/DBR_* main/SNES/CPU/P65C816/STATE_*
+    main/SNES/CPU/P65C816/oldXF_s* main/SNES/CPU/P65C816/IsResetInterrupt_s* main/SNES/CPU/P65C816/IsNMIInterrupt_s*
+    main/SNES/CPU/P65C816/IsIRQInterrupt_s* main/SNES/CPU/P65C816/GotInterrupt_s* main/SNES/CPU/P65C816/AddrGen/?*
+    main/SNES/CPU/P65C816/MCode/ADDR_*
+}]
+set_multicycle_path 1 -hold -end -from [get_regs {
+    main/SNES/CPU/P65C816/A_* main/SNES/CPU/P65C816/X_* main/SNES/CPU/P65C816/Y_* main/SNES/CPU/P65C816/SP_*
+    main/SNES/CPU/P65C816/T_* main/SNES/CPU/P65C816/D_* main/SNES/CPU/P65C816/P_* main/SNES/CPU/P65C816/IR_*
+    main/SNES/CPU/P65C816/DR_* main/SNES/CPU/P65C816/PBR_* main/SNES/CPU/P65C816/DBR_* main/SNES/CPU/P65C816/STATE_*
+    main/SNES/CPU/P65C816/oldXF_s* main/SNES/CPU/P65C816/IsResetInterrupt_s* main/SNES/CPU/P65C816/IsNMIInterrupt_s*
+    main/SNES/CPU/P65C816/IsIRQInterrupt_s* main/SNES/CPU/P65C816/GotInterrupt_s* main/SNES/CPU/P65C816/AddrGen/?*
+    main/SNES/CPU/P65C816/MCode/ADDR_*
+}] -to [get_regs {
+    main/SNES/CPU/P65C816/A_* main/SNES/CPU/P65C816/X_* main/SNES/CPU/P65C816/Y_* main/SNES/CPU/P65C816/SP_*
+    main/SNES/CPU/P65C816/T_* main/SNES/CPU/P65C816/D_* main/SNES/CPU/P65C816/P_* main/SNES/CPU/P65C816/IR_*
+    main/SNES/CPU/P65C816/DR_* main/SNES/CPU/P65C816/PBR_* main/SNES/CPU/P65C816/DBR_* main/SNES/CPU/P65C816/STATE_*
+    main/SNES/CPU/P65C816/oldXF_s* main/SNES/CPU/P65C816/IsResetInterrupt_s* main/SNES/CPU/P65C816/IsNMIInterrupt_s*
+    main/SNES/CPU/P65C816/IsIRQInterrupt_s* main/SNES/CPU/P65C816/GotInterrupt_s* main/SNES/CPU/P65C816/AddrGen/?*
+    main/SNES/CPU/P65C816/MCode/ADDR_*
+}]
+
+// Only the selected DMA sources feeding P, PCr, A, T, X and Y get two cycles.
+set_multicycle_path 2 -setup -end -from [get_regs {
+    main/SNES/CPU/HDMA_CH_WORK_* main/SNES/CPU/MDMAEN_* main/SNES/CPU/A1T_A1T_RAMREG_*
+    main/SNES/CPU/A2A_A2A_RAMREG_* main/SNES/CPU/DAS_DAS_RAMREG_* main/SNES/CPU/HDMA_RUN_s* main/SNES/CPU/DMA_RUN_s*
+    main/SNES/CPU/HDS_* main/SNES/CPU/DS_*
+}] -to [get_regs {
+    main/SNES/CPU/P65C816/P_* main/SNES/CPU/P65C816/AddrGen/PCr_* main/SNES/CPU/P65C816/A_*
+    main/SNES/CPU/P65C816/T_* main/SNES/CPU/P65C816/X_* main/SNES/CPU/P65C816/Y_*
+}]
+set_multicycle_path 1 -hold -end -from [get_regs {
+    main/SNES/CPU/HDMA_CH_WORK_* main/SNES/CPU/MDMAEN_* main/SNES/CPU/A1T_A1T_RAMREG_*
+    main/SNES/CPU/A2A_A2A_RAMREG_* main/SNES/CPU/DAS_DAS_RAMREG_* main/SNES/CPU/HDMA_RUN_s* main/SNES/CPU/DMA_RUN_s*
+    main/SNES/CPU/HDS_* main/SNES/CPU/DS_*
+}] -to [get_regs {
+    main/SNES/CPU/P65C816/P_* main/SNES/CPU/P65C816/AddrGen/PCr_* main/SNES/CPU/P65C816/A_*
+    main/SNES/CPU/P65C816/T_* main/SNES/CPU/P65C816/X_* main/SNES/CPU/P65C816/Y_*
+}]
+
 // Header metadata is established while the SNES is held in reset.
 set_false_path -from [get_nets {smc_*}]
 

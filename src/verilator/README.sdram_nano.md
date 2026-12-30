@@ -64,11 +64,16 @@ The bench checks bank recovery, bus contention at writes, refresh timing,
 reference alignment and VRAM requests at the refresh boundary. It also
 checks BSRAM byte masks and mirroring, WRAM byte lanes and RV arbitration.
 
-The pin model drives a cycle-7 VRAM read through the following cycle-2
-sampling edge. A synthetic WRAM write on that edge produces unknown data
-in both the original and updated controllers. The mixed test exercises
-the new paired ARAM writes after VRAM reads. It tests WRAM separately.
-The original cycle-2 WRAM write schedule is unchanged.
+The pin model uses the Nano's 225° SDRAM clock shift. Both Nano schedules
+register VRAM data directly on the cycle-2 rising edge. The next SNES clock
+edge is three fast clocks later on the DSP build and four on the GSU build.
+The bench checks these timing budgets.
+
+Ordinary channel 0 writes and their acknowledgments use cycle 2. Paired
+ARAM writes still use cycles 3 and 4. The regression checks VRAM capture
+and WRAM writes separately because the pin model drives read data through
+the cycle-2 write edge. To reproduce the simulated DQ contention after
+running the regression, run `vvp /tmp/snestang-sdram-nano/lookahead1-bs0-rom1-phase0 +overlap`.
 
 The model does not validate electrical timing, PLL phase on hardware, video
 sampling deadlines inside the PPU, or timing closure. Check the Nano20K Gowin

@@ -32,7 +32,8 @@
 // - Normal schedule: READ-READ, WRITE-READ, WRITE-WRITE
 // - Delayed write: READ-WRITE
 //
-// Requests use a toggle handshake: the host sets addr/din/we and toggles req.
+// The host registers address and write enable when toggling req.
+// VRAM write data is sampled live at cycle 4. Other ports register it with req.
 // ACK copies req after reservation, allowing the host to queue another request.
 // ACK does not imply returned read data is ready. ROM and BSRAM have separate
 // done toggles; ROM writes use ACK only, while BSRAM writes also toggle done.
@@ -486,8 +487,6 @@ always @(posedge clk, negedge resetn) begin
                 if (next_port[0] == PORT_RV) rv_stall_cnt <= 0;
                 { we_latch[0], oe_latch[0] } <= { next_we[0], next_oe[0] };
                 addr_latch[0] <= next_addr[0];
-                a <= next_addr[0][22:10];
-                SDRAM_BA <= next_addr[0][24:23];
                 din_latch[0] <= next_din[0];
                 ds[0] <= next_ds[0];
                 // Invalid ROM addresses are acknowledged without issuing an
@@ -597,6 +596,13 @@ always @(posedge clk, negedge resetn) begin
                 a <= { 4'b0010, addr_latch[2][9:1] };  // auto precharge
                 SDRAM_BA <= 2'b11;
             end
+
+            // Cycle 0 is exclusive to CH0. Give its row and bank the final mux.
+            if (cycle[0]) begin
+                a <= next_addr[0][22:10];
+                SDRAM_BA <= next_addr[0][24:23];
+            end
+
             if(cycle[7]) begin
                 case (port[2])
                     PORT_VRAM: { vram1_ack, vram2_ack } <= { vram1_req, vram2_req };

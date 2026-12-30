@@ -18,12 +18,12 @@ create_clock -name mcu_clk -period 50 -waveform {0 25} [get_ports {mcu_clk}] -ad
 
 set_clock_groups -asynchronous -group [get_clocks {sys_clk snes_ref mclk fclk}] -group [get_clocks {hclk hclk5}] -group [get_clocks {clk_audio}] -group [get_clocks {mcu_clk}]
 
-// Cycle-3 alignment: payloads have three fast clocks to reach SDRAM.
+// Cycle-3 alignment: VRAM address and write enable have three fast clocks
+// from cycle 1 to cycle 4. The controller samples live write data at cycle 4.
 set_multicycle_path 3 -setup -end -from [get_clocks {mclk}] -to [get_clocks {fclk}]
 set_multicycle_path 2 -hold -end -from [get_clocks {mclk}] -to [get_clocks {fclk}]
 
-// Refresh checks these registered request toggles one fast clock after capture.
-// Override BOTH setup and hold for those paths, not the payload/address paths.
+// Refresh checks the registered VRAM toggles at cycle 2, one fast clock later.
 set_multicycle_path 1 -setup -end -from [get_nets {vram?_req}] -to [get_clocks {fclk}]
 set_multicycle_path 0 -hold -end -from [get_nets {vram?_req}] -to [get_clocks {fclk}]
 

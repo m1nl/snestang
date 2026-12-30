@@ -287,6 +287,13 @@ BLOCK PATH FROM CLKNET "hclk5" TO CLKNET "uclk";
 MULTICYCLE FROM CLKNET "mclk" TO CLKNET "fclk" 3X ;
 MULTICYCLE FROM CLKNET "fclk" TO CLKNET "mclk" 3X_SOURCE ;
 
+# VRAM controls are registered at cycle 2 and sampled at cycle 4.
+DEFINE CELL GROUP "vram_control"
+    "vram1_req" "vram2_req"
+    "vram1_addr_sd[*]" "vram2_addr_sd[*]"
+    "vram1_we_n_r" "vram2_we_n_r";
+MULTICYCLE FROM GROUP "vram_control" TO CLKNET "fclk" 2X ;
+
 # SNES to BSRAM cache, 1*fclk
 MULTICYCLE FROM CELL "bsram_*" TO CLKNET "fclk" 1X ;
 

@@ -835,7 +835,6 @@ reg vram2_req;
 
 reg [14:0] vram1_addr_sd, vram2_addr_sd;
 reg        vram1_we_n_r,  vram2_we_n_r;
-reg  [7:0] vram1_din,     vram2_din;
 
 wire vram1_read_request = ~VRAM_OE_N && (VRAM1_ADDR[14:0] != vram1_addr_sd);
 wire vram2_read_request = ~VRAM_OE_N && (VRAM2_ADDR[14:0] != vram2_addr_sd);
@@ -849,14 +848,12 @@ always @(posedge mclk) begin
     vram1_we_n_r <= VRAM1_WE_N;
     if (vram1_read_request || vram1_write_request) begin
         vram1_addr_sd <= VRAM1_ADDR[14:0];
-        vram1_din <= VRAM1_D;
         vram1_req <= ~vram1_req;
     end
 
     vram2_we_n_r <= VRAM2_WE_N;
     if (vram2_read_request || vram2_write_request) begin
         vram2_addr_sd <= VRAM2_ADDR[14:0];
-        vram2_din <= VRAM2_D;
         vram2_req <= ~vram2_req;
     end
 end
@@ -897,11 +894,11 @@ sdram(
     .aram_addr(aram_addr_sd), .aram_din(aram_din), .aram_dout(aram_word),
     .aram_req(aram_req), .aram_req_ack(aram_req_ack), .aram_we(aram_wr_r),
 
-    // VRAM accesses
-    .vram1_addr(vram1_addr_sd), .vram1_din(vram1_din), .vram1_dout(VRAM1_Q),
+    // The controller samples live VRAM write data at cycle 4.
+    .vram1_addr(vram1_addr_sd), .vram1_din(VRAM1_D), .vram1_dout(VRAM1_Q),
     .vram1_req(vram1_req), .vram1_ack(), .vram1_we(~vram1_we_n_r),
 
-    .vram2_addr(vram2_addr_sd), .vram2_din(vram2_din), .vram2_dout(VRAM2_Q),
+    .vram2_addr(vram2_addr_sd), .vram2_din(VRAM2_D), .vram2_dout(VRAM2_Q),
     .vram2_req(vram2_req), .vram2_ack(), .vram2_we(~vram2_we_n_r),
 
     .vram_pending(vram_pending),

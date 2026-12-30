@@ -19,6 +19,11 @@ set_clock_groups -asynchronous -group [get_clocks {sys_clk mclk fclk}] -group [g
 set_multicycle_path 3 -setup -end -from [get_clocks {mclk}] -to [get_clocks {fclk}]
 set_multicycle_path 2 -hold -end -from [get_clocks {mclk}] -to [get_clocks {fclk}]
 
+# Cycle-4 alignment: refresh checks live VRAM lookahead at cycle 2.
+# Request, address and write enable are registered. Write data is sampled live.
+set_multicycle_path 2 -setup -end -from [get_cells {vram1_req vram2_req vram1_addr_sd[*] vram2_addr_sd[*] vram1_we_n_r vram2_we_n_r}] -to [get_clocks {fclk}]
+set_multicycle_path 1 -hold -end -from [get_cells {vram1_req vram2_req vram1_addr_sd[*] vram2_addr_sd[*] vram1_we_n_r vram2_we_n_r}] -to [get_clocks {fclk}]
+
 # SNES to BSRAM cache, 1*fclk
 set_multicycle_path 1 -setup -end -from [get_cells {bsram_*}] -to [get_clocks {fclk}]
 set_multicycle_path 0 -hold -end -from [get_cells {bsram_*}] -to [get_clocks {fclk}]

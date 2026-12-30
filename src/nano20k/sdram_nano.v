@@ -29,7 +29,8 @@
 // Paired ARAM writes use cycles 3 and 4 to leave cycle 2 free for VRAM
 // read data. VRAM still reserves at 4, with ACT at 5 and CAS at 7.
 //
-// Hosts toggle req with stable payload until ACK. ARAM write ACK means
+// VRAM write data is sampled live at cycle 4. Other hosts hold the
+// payload stable from the request toggle until ACK. ARAM write ACK means
 // queued, not committed. ROM and BSRAM reads toggle done at cycle 5 or 7.
 // BSRAM writes toggle done at cycle 2. ROM writes use ACK only.
 //
@@ -56,7 +57,7 @@ module sdram_snes
     parameter FREQ = 86_000_000,
 
     // Read done toggles at cycle 5, or cycle 7 when delayed (two fast clocks
-    // after data capture). BSRAM write done remains at its cycle-2 command.
+    // after data capture). BSRAM write done remains at cycle 2.
     parameter ROM_DONE_DELAY   = 1,
     parameter BSRAM_DONE_DELAY = 0,
 
@@ -544,8 +545,6 @@ always @(posedge clk, negedge resetn) begin
                 port[0] <= next_port[0];
                 { we_latch[0], oe_latch[0] } <= { next_we[0], next_oe[0] };
                 addr_latch[0] <= next_addr[0];
-                a <= next_addr[0][20:10];
-                SDRAM_BA <= next_addr[0][22:21];
                 din_latch[0] <= next_din[0];
                 ds[0] <= next_ds[0];
                 if (next_port[0] != PORT_NONE && (next_oe[0] || next_we[0]))
@@ -662,6 +661,13 @@ always @(posedge clk, negedge resetn) begin
                 a <= {3'b100, addr_latch[2][9:2]};  // auto precharge
                 SDRAM_BA <= 2'b11;
             end
+
+            // Cycle 0 is exclusive to CH0. Give its row and bank the final mux.
+            if (cycle[0]) begin
+                a <= next_addr[0][20:10];
+                SDRAM_BA <= next_addr[0][22:21];
+            end
+
             if(cycle[7]) begin
                 case (port[2])
                     PORT_VRAM: { vram1_ack, vram2_ack } <= { vram1_req, vram2_req };

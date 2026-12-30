@@ -118,7 +118,9 @@ module tb_sdram_nano;
     sdram_snes #(.ROM_DONE_DELAY(ROM_DELAY),.BSRAM_DONE_DELAY(DONE_DELAY),
                  .VRAM_LOOKAHEAD(VRAM_LOOKAHEAD)) dut(.*);
     wire [1:0] aram_valid = {dut.aram_slot1_valid, dut.aram_slot0_valid};
-    nano_sdram_model chip(.clk(~clk),.addr(SDRAM_A),.ba(SDRAM_BA),.dqm(SDRAM_DQM),
+    // The Nano PLL shifts the SDRAM clock by 225 degrees (6.25 ns at 100 MHz).
+    wire #1.25 sdram_clk = ~clk;
+    nano_sdram_model chip(.clk(sdram_clk),.addr(SDRAM_A),.ba(SDRAM_BA),.dqm(SDRAM_DQM),
         .cs_n(SDRAM_nCS),.ras_n(SDRAM_nRAS),.cas_n(SDRAM_nCAS),.we_n(SDRAM_nWE),.dq(SDRAM_DQ));
 
     integer fast_edge=0,last_refresh=-100,refreshes=0,activations=0;
@@ -129,7 +131,22 @@ module tb_sdram_nano;
         last_act[bank]=-100;
         last_write[bank]=-100;
     end
-    always @(posedge clk) begin fast_edge=fast_edge+1; command_cycle=dut.cycle; end
+    // Keep the fclk-to-mclk VRAM timing budget in sync with the board SDC.
+    integer vram_result_edge=-1;
+    always @(posedge clk) begin
+        fast_edge=fast_edge+1;
+        command_cycle=dut.cycle;
+        if (ready && dut.cycle[2] && dut.oe_latch[2])
+            vram_result_edge=fast_edge;
+    end
+    always @(posedge mclk) begin
+        // A coincident mclk edge still sees the previous registered value.
+        if (vram_result_edge>=0 && fast_edge>vram_result_edge) begin
+            if (fast_edge-vram_result_edge < (VRAM_LOOKAHEAD ? 4 : 3))
+                $fatal(1,"VRAM result violates the SNES clock transfer budget");
+            vram_result_edge=-1;
+        end
+    end
     always @(negedge clk) begin
         #1;
         if (ready && command_cycle==8'h02 && dut.oe_latch[0] && dut.we_latch[1])
@@ -260,6 +277,45 @@ module tb_sdram_nano;
             settle();
         end
     endtask
+    task check_cycle2_transfers;
+        begin
+            align_idle();
+            if (!VRAM_LOOKAHEAD) tick();
+            vram1_req=~vram1_req; vram2_req=~vram2_req;
+            repeat(6) tick();
+            if (!dut.cycle[2] || !dut.oe_latch[2])
+                $fatal(1,"Missing VRAM read reservation");
+            // Present a distinct word only at the cycle-2 rising edge.
+            force dut.dq_in=32'habcd5678;
+            tick();
+            release dut.dq_in;
+            if ({vram2_dout,vram1_dout}!==16'h5678)
+                $fatal(1,"VRAM read missed the cycle-2 rising edge");
+            tick();
+            if ({vram2_dout,vram1_dout}!==16'h5678)
+                $fatal(1,"VRAM result changed after cycle 2");
+
+            // +overlap reproduces the pin model's cycle-2 DQ contention.
+            align_idle();
+            if (!VRAM_LOOKAHEAD) tick();
+            if ($test$plusargs("overlap")) begin
+                vram1_req=~vram1_req; vram2_req=~vram2_req;
+            end
+            wram_we=1; wram_addr=4; wram_din=8'ha6; wram_req=~wram_req;
+            repeat(6) tick();
+            if (!dut.cycle[2] || !dut.we_latch[0])
+                $fatal(1,"Missing WRAM write reservation");
+            tick();
+            if (wram_req_ack!==wram_req || dut.dq_oen!==1'b0 || dut.cmd!==dut.CMD_Write)
+                $fatal(1,"Expected WRAM write and ACK at cycle 2");
+            wram_din=8'h00;
+            tick();
+            if (dut.dq_oen!==1'b1 || chip.get(21'h0f8001)!==32'h000000a6)
+                $fatal(1,"WRAM data or DQ release wrong at cycle 3");
+            settle();
+        end
+    endtask
+
     // Deliberately saturate CH0 for consecutive frames, faster than the CPU.
     // Enter/exit at cycle 7 so read data from cycle 6 is visible to the caller.
     task audio_frame(input bit busy, input bit tail_rom, input bit wr,
@@ -438,6 +494,7 @@ module tb_sdram_nano;
         chip.put(21'h13ffff,0); // relocated 0x3ffffc
         chip.put(21'h0f0000,0); // BSRAM 0x3c0000
         chip.put(21'h0f8000,0); // WRAM 0x3e0000
+        chip.put(21'h0f8001,0);
         chip.put(21'h100000,32'h87654321); // ARAM 0x400000
         chip.put(21'h140000,32'h76544321); // RV 0x500000
         chip.put(21'h1fc000,32'habcd1234); // VRAM 0x7f0000
@@ -464,6 +521,7 @@ module tb_sdram_nano;
         bs_transfer(0,20'h20000,3,0,16'h5aa5); // 128 KiB mirror
         bs_transfer(0,2,3,0,16'h0069);
         if(chip.get(21'hf0000)!==32'h00695aa5) $fatal(1,"BSRAM mapping/masks failed");
+        check_cycle2_transfers();
         @(negedge mclk);wram_we=1;wram_addr=3;wram_din=8'h96;wram_req=~wram_req;
         settle();
         if(wram_req_ack!==wram_req || chip.get(21'hf8000)!==32'h96000000) $fatal(1,"WRAM high byte failed");

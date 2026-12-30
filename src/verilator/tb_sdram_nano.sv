@@ -60,7 +60,7 @@ module nano_sdram_model (
 endmodule
 
 module tb_sdram_nano;
-    parameter ROM_DELAY=1, DONE_DELAY=0, CLOCK_PHASE=0;
+    parameter ROM_DELAY=1, DONE_DELAY=0, CLOCK_PHASE=0, VRAM_LOOKAHEAD=0;
     reg clk=0;
     always #5 clk=~clk;
     reg [1:0] divider=CLOCK_PHASE;
@@ -77,8 +77,9 @@ module tb_sdram_nano;
     wire [3:0] SDRAM_DQM;
     wire [1:0] SDRAM_BA;
     wire SDRAM_nCS,SDRAM_nRAS,SDRAM_nCAS,SDRAM_nWE,SDRAM_CKE;
-    // Must not inhibit Nano refresh: this shared-interface input is unused.
-    wire vram_pending=1'b1;
+    // Keep the input high in the default schedule to prove it is ignored.
+    reg upcoming_vram=0;
+    wire vram_pending=VRAM_LOOKAHEAD ? upcoming_vram : 1'b1;
     wire refreshing,ready;
     wire [23:0] total_refresh;
     reg [22:1] rom_addr=0;
@@ -114,7 +115,8 @@ module tb_sdram_nano;
     reg rv_req=0,rv_we=0;
     wire [15:0] rv_dout;
     wire rv_req_ack;
-    sdram_snes #(.ROM_DONE_DELAY(ROM_DELAY),.BSRAM_DONE_DELAY(DONE_DELAY)) dut(.*);
+    sdram_snes #(.ROM_DONE_DELAY(ROM_DELAY),.BSRAM_DONE_DELAY(DONE_DELAY),
+                 .VRAM_LOOKAHEAD(VRAM_LOOKAHEAD)) dut(.*);
     wire [1:0] aram_valid = {dut.aram_slot1_valid, dut.aram_slot0_valid};
     nano_sdram_model chip(.clk(~clk),.addr(SDRAM_A),.ba(SDRAM_BA),.dqm(SDRAM_DQM),
         .cs_n(SDRAM_nCS),.ras_n(SDRAM_nRAS),.cas_n(SDRAM_nCAS),.we_n(SDRAM_nWE),.dq(SDRAM_DQ));
@@ -170,7 +172,8 @@ module tb_sdram_nano;
             while((dut.oe_latch || dut.we_latch || refreshing) && n<80) begin tick(); n=n+1; end
             if(n==80) $fatal(1,"Controller did not become idle");
             @(posedge clkref); tick();
-            if(dut.cycle!==8'h08) $fatal(1,"Expected cycle-3 reference alignment, got %h",dut.cycle);
+            if(dut.cycle!==(VRAM_LOOKAHEAD ? 8'h10 : 8'h08))
+                $fatal(1,"Wrong reference alignment, got %h",dut.cycle);
         end
     endtask
     task rom_transfer(input bit wr,input [22:0] address,input [1:0] mask,input [15:0] value,input [15:0] expected);
@@ -225,20 +228,27 @@ module tb_sdram_nano;
             rom_gsu=0; bsram_gsu=0;
         end
     endtask
-    // Inject a real registered request on the mclk edge immediately preceding
-    // cycle-2 refresh selection. Cycle-4 alignment incorrectly samples the old
-    // toggle on that same edge; the restored cycle-3 alignment sees the new one.
-    task refresh_boundary(input [1:0] ports);
+    // Cycle 4 needs live lookahead on the capture edge. In cycle-3 mode
+    // refresh sees the new registered toggles one fast clock later.
+    task refresh_boundary(input [1:0] ports, input bit queued);
         integer before_refresh,n;
         begin
             align_idle();before_refresh=refreshes;
-            @(posedge mclk);
             force dut.do_refresh=1'b1;
+            // An earlier request is already registered when refresh checks
+            // the toggles. No live lookahead remains at that point.
+            if (!queued) @(posedge mclk);
+            upcoming_vram<=|ports;
             @(posedge mclk);
+            upcoming_vram<=0;
             if(ports[0]) vram1_req<=~vram1_req;
             if(ports[1]) vram2_req<=~vram2_req;
+            if (queued) @(posedge mclk);
+            if(command_cycle!==(VRAM_LOOKAHEAD ? 8'h04 : 8'h02))
+                $fatal(1,"VRAM request missed refresh boundary");
             repeat(2) tick();
-            if(refreshes!=before_refresh) $fatal(1,"Refresh overtook newly registered VRAM request");
+            if(refreshes!=before_refresh+(!ports))
+                $fatal(1,"Wrong refresh decision for VRAM ports=%b queued=%b",ports,queued);
             release dut.do_refresh;
             n=0;
             while(((ports[0] && vram1_ack!==vram1_req) || (ports[1] && vram2_ack!==vram2_req)) && n<80)
@@ -351,6 +361,8 @@ module tb_sdram_nano;
             committed=0;
             rv_transfers=0;
             for (i=0;i<3200;i=i+1) begin
+                @(negedge mclk);
+                upcoming_vram=(i%4==2 && !i[6]) || (i%4==0 && i[6] && i[5:0]!=0);
                 @(posedge mclk);
                 if (i%5==0) begin
                     if (aram_req!==aram_req_ack) $fatal(1,"ARAM backpressure at mclk %0d",i);
@@ -376,7 +388,8 @@ module tb_sdram_nano;
                     rom_req<=~rom_req;
                     expected_rom=i[2] ? 16'h7654 : 16'h0123;
                 end
-                if ((i%4==2 && !i[6]) || (i%4==0 && i[6] && i[5:0]!=0)) begin
+                if (upcoming_vram) begin
+                    upcoming_vram<=0;
                     if (vram1_ack!==vram1_req || vram2_ack!==vram2_req)
                         $fatal(1,"Missed VRAM slot %0d",i);
                     vram1_we<=i[4];
@@ -394,8 +407,9 @@ module tb_sdram_nano;
                     rv_req<=~rv_req;
                     rv_transfers=rv_transfers+1;
                 end
-                // Each paired reservation completes before the next cycle 5.
-                if (command_cycle==8'h20 && dut.paired_write) committed=committed+1;
+                // Sample once per frame after the cycle-4 mirrored write.
+                if ((command_cycle==8'h20 || command_cycle==8'h40) && dut.paired_write)
+                    committed=committed+1;
                 if (committed>posted || (committed<posted && i-posted_at[committed]>128))
                     $fatal(1,"Posted write failed to drain at mclk %0d",i);
             end
@@ -464,7 +478,9 @@ module tb_sdram_nano;
         rom_transfer(0,23'h3c0000,3,0,16'hcafe);
         rom_transfer(0,23'h3e0002,3,0,16'hbeef);
         rom_transfer(0,23'h7ffffe,3,0,16'hfa55);
-        refresh_boundary(1);refresh_boundary(2);refresh_boundary(3);
+        refresh_boundary(0,0);
+        refresh_boundary(1,0);refresh_boundary(2,0);refresh_boundary(3,0);
+        refresh_boundary(1,1);refresh_boundary(2,1);refresh_boundary(3,1);
         mixed_traffic();
         // Writes through both VRAM ports must preserve the untouched halfword.
         @(negedge mclk);vram1_we=1;vram2_we=1;vram1_addr=1;vram2_addr=1;
@@ -497,7 +513,7 @@ module tb_sdram_nano;
         check_rom_bsram_priority(1,1,0); // GSU ROM before GSU BSRAM
         check_rom_bsram_priority(0,0,0); // SNES ROM before SNES BSRAM
         check_rom_bsram_priority(0,1,0); // SNES ROM before GSU BSRAM
-        $display("PASS: Nano phase=%0d ROM delay=%0d BSRAM delay=%0d: ROM map, GSU priority, mirrored ARAM, FIFO, mixed traffic, refresh, reset",CLOCK_PHASE,ROM_DELAY,DONE_DELAY);
+        $display("PASS: Nano phase=%0d ROM delay=%0d BSRAM delay=%0d VRAM lookahead=%0d: ROM map, GSU priority, mirrored ARAM, FIFO, mixed traffic, refresh, reset",CLOCK_PHASE,ROM_DELAY,DONE_DELAY,VRAM_LOOKAHEAD);
         $finish;
     end
     initial begin #200000; $fatal(1,"Nano SDRAM watchdog");end

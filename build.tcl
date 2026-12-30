@@ -1,9 +1,10 @@
 if {$argc == 0} {
     puts "Usage: $argv0 <device> \[<controller>\] \[<mcu>\]"
-    puts "          device: nano20k, primer25k, mistle_gw5a_25, console60k"
-    puts "      controller: snes, ds2 (primer25k and console60k), mistle (nano20k)"
+    puts "          device: nano20k, nano20k_gsu, primer25k, mistle_gw5a_25, console60k"
+    puts "      controller: snes, ds2 (primer25k and console60k), mistle (nano20k and nano20k_gsu)"
     puts "             mcu: serv (default), bl616, picorv32 (except primer25k and console60k)"
-    puts "Note: nano20k defaults to SNES and DS2 together. Use gw_sh build.tcl nano20k mistle for external Companion input."
+    puts "Note: Both Nano targets default to SNES and DS2 together. Use mistle for external Companion input."
+    puts "      nano20k_gsu selects Super FX instead of DSPn and requires serv."
     exit 1
 }
 
@@ -25,21 +26,28 @@ if {($dev eq "primer25k" || $dev eq "console60k") && $mcu eq "picorv32"} {
 }
 
 # process $dev and $controller
-if {$dev eq "nano20k"} {
+set nano [expr {$dev eq "nano20k" || $dev eq "nano20k_gsu"}]
+if {$nano} {
     set_device GW2AR-LV18QN88C8/I7 -device_version C
+    set config_dir "src/$dev"
+    set pin_dir "src/nano20k"
+    set output_name "snestang_$dev"
     if {$controller eq "mistle"} {
-        if {$mcu ne "serv"} { error "nano20k mistle requires serv" }
-        set config_dir "src/nano20k/mistle_controller"
-        set_option -output_base_name snestang_nano20k_mistle
-    } else {
-        set config_dir "src/nano20k"
-        set_option -output_base_name snestang_nano20k
+        if {$mcu ne "serv"} { error "$dev mistle requires serv" }
+        append config_dir "/mistle_controller"
+        append pin_dir "/mistle_controller"
+        append output_name "_mistle"
     }
+    if {$dev eq "nano20k_gsu"} {
+        if {$mcu ne "serv"} { error "nano20k_gsu requires serv" }
+        add_file -type verilog "src/bsram_cache.v"
+    }
+    set_option -output_base_name $output_name
     add_file "$config_dir/config.vh"
     add_file -type vhdl "$config_dir/config.vhd"
     add_file -type verilog "src/snestang_top.v"
     add_file -type verilog "src/snes2hdmi.v"
-    add_file -type cst "$config_dir/snestang.cst"
+    add_file -type cst "$pin_dir/snestang.cst"
     add_file -type verilog "src/nano20k/gowin_pll_hdmi.v"
     add_file -type verilog "src/nano20k/gowin_pll_snes.v"
     add_file -type verilog "src/nano20k/sdram_nano.v"
@@ -225,7 +233,7 @@ add_file -type vhdl "src/chip/GSU/GSU.vhd"
 add_file -type vhdl "src/SWRAM.vhd"
 add_file -type verilog "src/uart_tx_V2.v"
 
-if {$dev eq "nano20k"} {
+if {$nano} {
     add_file -type sdc "$config_dir/snestang.sdc"
 } elseif {$controller eq "mistle"} {
     add_file -type sdc "src/snestang_mistle.sdc"
@@ -239,7 +247,13 @@ set_option -synthesis_tool gowinsynthesis
 set_option -top_module snestang_top
 set_option -verilog_std sysv2017
 set_option -rw_check_on_ram 1
-set_option -place_option 2
+if {$dev eq "nano20k_gsu" && $controller ne "mistle"} {
+    # Keep the PPU lookahead path to the SDRAM command register within budget.
+    set_option -place_option 0
+    set_option -route_option 1
+} else {
+    set_option -place_option 2
+}
 set_option -use_mspi_as_gpio 1
 set_option -use_sspi_as_gpio 1
 set_option -use_ready_as_gpio 1

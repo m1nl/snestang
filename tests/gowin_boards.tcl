@@ -1,7 +1,9 @@
 # Run from the repository root with tclsh tests/gowin_boards.tcl.
 # Collect the actual Gowin source order without launching synthesis.
 proc set_device {args} {}
-proc set_option {args} {}
+proc set_option {key value} {
+    if {$key eq "-output_base_name"} { set ::output_base $value }
+}
 proc run {args} {}
 proc add_file {args} {
     set path [lindex $args end]
@@ -16,15 +18,22 @@ proc read_file {path} {
     return $contents
 }
 
-proc check_config {dir} {
+proc check_config {dir cst_file} {
     set header [read_file $dir/config.vh]
     set package [read_file $dir/config.vhd]
     foreach {line key value} [regexp -all -inline {constant\s+(\w+)\s*:\s*boolean\s*:=\s*(true|false)} $package] {
+        # ROM packing is local to the VHDL DSPn implementation.
+        if {$key eq "DSP_PACK_DATA_ROM"} {
+            if {($value eq "true") != [regexp {^src/nano20k(/|$)} $dir]} {
+                error "$dir has incorrect DSPn ROM packing"
+            }
+            continue
+        }
         set enabled [regexp -line [format {^`define\s+%s\M} $key] $header]
         if {$enabled != ($value eq "true")} { error "$dir disagrees on $key" }
     }
 
-    set cst [read_file $dir/snestang.cst]
+    set cst [read_file $cst_file]
     foreach {line net pin} [regexp -line -all -inline {^IO_LOC\s+"([^"]+)"\s+(\w+);} $cst] {
         if {[info exists pins($net)] || [info exists used($pin)]} { error "$dir duplicates $net or $pin" }
         set pins($net) $pin
@@ -51,20 +60,31 @@ proc check_board {board pad cpu} {
     if {$cpu ne "serv"} { lappend argv $cpu }
     set argc [llength $argv]
     set ::files {}
+    set ::output_base ""
     source build.tcl
 
     set dir src/$board
     if {$pad ne ""} { append dir /[expr {$pad eq "ds2" ? "ds" : $pad}]_controller }
-    if {$board eq "nano20k" && [lsearch -all -inline $::files *.sdc] ne "$dir/snestang.sdc"} {
-        error "Expected one Nano timing file for $dir"
+    set cst_file [string map {nano20k_gsu nano20k} $dir]/snestang.cst
+    if {[lsearch -all -inline $::files *.cst] ne $cst_file} { error "Wrong pin file for $dir" }
+    if {$board in {nano20k nano20k_gsu}} {
+        if {[lsearch -all -inline $::files *.sdc] ne "$dir/snestang.sdc"} {
+            error "Expected one Nano timing file for $dir"
+        }
+        set expected snestang_$board
+        if {$pad eq "mistle"} { append expected _mistle }
+        if {$::output_base ne $expected} { error "Expected output $expected" }
+        if {("src/bsram_cache.v" in $::files) != ($board eq "nano20k_gsu")} {
+            error "Wrong cache selection for $dir"
+        }
     }
     foreach file {src/mistle/mcu_spi.v src/mistle/hid.v} {
         if {($file in $::files) != ($pad eq "mistle")} { error "Wrong $file selection for $board $pad" }
     }
-    foreach name {config.vh config.vhd snestang.cst} {
+    foreach name {config.vh config.vhd} {
         if {"$dir/$name" ni $::files} { error "Wrong $name for $board $pad" }
     }
-    if {$cpu eq "serv"} { check_config $dir }
+    if {$cpu eq "serv"} { check_config $dir $cst_file }
 
     # Elaborate the board wiring and selected IOSys. Skip unrelated mixed-language IP.
     set rtl {}
@@ -78,6 +98,22 @@ proc check_board {board pad cpu} {
     }
     set cmd [list iverilog -g2012 -I$dir -s snestang_top]
     set code [exec {*}$cmd -E -o - {*}$rtl]
+    if {$board in {nano20k nano20k_gsu}} {
+        set companion [expr {$pad eq "mistle"}]
+        if {[regexp {controller_snes\s+joy1_snes} $code] != !$companion ||
+            [regexp {controller_ds2\s+joy1_ds2} $code] != !$companion ||
+            [regexp {mistle_hid\s+hid} $code] != $companion} {
+            error "Wrong controller configuration for $dir"
+        }
+        set gsu [expr {$board eq "nano20k_gsu"}]
+        if {![regexp {parameter USE_DSPn = ([01]);} $code -> use_dsp] ||
+            ![regexp {parameter USE_GSU = ([01]);} $code -> use_gsu] ||
+            ![regexp {\.VRAM_LOOKAHEAD\(USE_GSU\)} $code] ||
+            $use_dsp != !$gsu || $use_gsu != $gsu ||
+            [regexp {bsram_cache bsram_cache_inst} $code] != $gsu} {
+            error "Wrong cartridge configuration for $dir"
+        }
+    }
     if {![regexp {\m(iosys_\w+)\s*#\([^;]+\)\s+iosys\s*\(} $code -> selected] ||
         $selected ne "iosys_$cpu" || "src/iosys/iosys_$cpu.v" ni $rtl} {
         error "Incorrect MCU selection for $board $pad $cpu"
@@ -99,8 +135,10 @@ proc check_board {board pad cpu} {
     puts "PASS $board $pad $cpu"
 }
 
-check_board nano20k "" serv
-check_board nano20k mistle serv
+foreach board {nano20k nano20k_gsu} {
+    check_board $board "" serv
+    check_board $board mistle serv
+}
 
 foreach board {primer25k console60k} {
     foreach pad {snes ds2} {

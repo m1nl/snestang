@@ -861,7 +861,11 @@ always @(posedge mclk) begin
     end
 end
 
-sdram_snes sdram(
+sdram_snes
+`ifdef NANO
+    #(.VRAM_LOOKAHEAD(USE_GSU))
+`endif
+sdram(
     .clk(fclk), .mclk(mclk), .clkref(DOT_CLK_CE), .resetn(sdram_resetn), .ready(sdram_ready), .refreshing(sdram_refreshing),
 
     // SDRAM pins

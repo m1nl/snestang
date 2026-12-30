@@ -8,15 +8,25 @@ make -C src/verilator -f Makefile.sdram_nano test
 
 The test uses the production `src/nano20k/sdram_nano.v` and a sparse CL2
 32-bit SDRAM pin model. It covers all four initial phases of the divide-by-four
-core clock and all combinations of `ROM_DONE_DELAY` / `BSRAM_DONE_DELAY`.
+core clock and all combinations of `ROM_DONE_DELAY`, `BSRAM_DONE_DELAY` and
+`VRAM_LOOKAHEAD` for 32 cases.
 
-The controller aligns an idle frame to cycle 3 after the `clkref` rising edge.
-Its cycle-2 refresh decision therefore follows the core-clock capture of a new
-VRAM request by one fast clock. Refresh uses the registered request/acknowledge
-toggles; it does not depend on the live PPU tile-address calculation. The
-Nano-specific SDC constrains those toggles to one fast cycle, while addresses
-and payloads retain their three-cycle constraints. Busy transfers retain their
-frame schedule instead of being interrupted by a reference edge.
+## VRAM and refresh
+
+The Nano top sets `VRAM_LOOKAHEAD` from `USE_GSU` at build time. A rising
+`clkref` realigns an idle frame. Busy transfers retain their schedule.
+
+| Target | Idle alignment | Cycle-2 refresh decision | Registered VRAM request to reservation |
+| --- | --- | --- | --- |
+| `nano20k` (default) | Cycle 3 | Checks request toggles one fast clock after capture | 3 fast clocks |
+| `nano20k_gsu` | Cycle 4 | Checks the live PPU request on the capture edge and previously registered toggles | 2 fast clocks |
+
+Both schedules reserve VRAM at cycle 4. In the GSU builds, `vram_pending`
+blocks refresh when the PPU is about to toggle a request on the same edge.
+The test forces a refresh decision with each port alone, both ports, and
+neither port. It checks both newly arriving and already queued requests.
+The default schedule runs with `vram_pending` held high to verify that it
+can still refresh using only the registered toggles.
 
 ## ROM and audio RAM
 

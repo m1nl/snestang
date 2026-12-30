@@ -302,6 +302,11 @@ begin
 	);
 	end generate;
 
+	NO_DSPn: if USE_DSPn = 0 generate
+		DSP_DO <= (others => '0');
+		SS_DO <= (others => '0');
+	end generate;
+
 	OBC1_BLOCK: if USE_OBC1 = 1 generate
 	OBC1 : entity work.OBC1
 	port map(

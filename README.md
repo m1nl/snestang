@@ -4,13 +4,20 @@ This project is based on [SNESTang by nand2mario](https://github.com/nand2mario/
 
 For the full MiSTle framework, follow the build guide in [MiSTle-Dev/snescore](https://github.com/MiSTle-Dev/snescore/).
 
-### Tang Nano 20K controllers
+### Tang Nano 20K controllers and cartridge chips
 
-`gw_sh build.tcl nano20k` supports SNES and DS2 controllers together. For two gamepads via an external FPGA Companion, run `gw_sh build.tcl nano20k mistle`. It produces `impl/pnr/snestang_nano20k_mistle.fs`. SERV still handles the menu, ROM loading, SD card and flash.
+| Cartridge chip | Controllers | Build command | Output in `impl/pnr/` |
+| --- | --- | --- | --- |
+| DSPn | SNES and DS2 | `gw_sh build.tcl nano20k` | `snestang_nano20k.fs` |
+| DSPn | MiSTle Companion | `gw_sh build.tcl nano20k mistle` | `snestang_nano20k_mistle.fs` |
+| Super FX | SNES and DS2 | `gw_sh build.tcl nano20k_gsu` | `snestang_nano20k_gsu.fs` |
+| Super FX | MiSTle Companion | `gw_sh build.tcl nano20k_gsu mistle` | `snestang_nano20k_gsu_mistle.fs` |
+
+The experimental [Nano 20K GSU](src/nano20k_gsu) builds enable Super FX and its BSRAM cache and disable cartridge DSPn. Both have outstanding timing violations and are excluded from `./build.sh`. All four builds retain SNES audio and use SERV for the menu, ROM loading, SD card and flash.
 
 The [Companion pin assignments](src/nano20k/mistle_controller/snestang.cst) use FPGA pins 41 (MOSI), 42 (MISO), 54 (clock), 56 (chip select) and 51 (inactive IRQ).
 
-Both Nano builds use the NanoMig button layout. Reset (pin 87) restarts SERV and the SNES. User (pin 88) sends **Select + Right** to SERV only. Tap it to toggle the OSD with the default firmware shortcut.
+All Nano builds use the NanoMig button layout. Reset (pin 87) restarts SERV and the SNES. User (pin 88) sends **Select + Right** to SERV only. Tap it to toggle the OSD with the default firmware shortcut.
 
 LED 0 (pin 15) lights when the board is ready. LED 1 (pin 16) lights when a cartridge is loaded and the SNES is out of reset. Both LEDs are active-low and stay steadily lit while their status is active.
 
@@ -61,7 +68,7 @@ At a high level, the work since [`fbd8217`](https://github.com/m1nl/snestang/com
 4. Added MiSTle board support and adapted the build, memory, HDMI, and audio paths for Gowin and Lattice ECP5 targets. Simulation was restored for the mixed Verilog/VHDL design.
 5. Added an IcePi-Zero project and connected the USB HID host to its USB ports.
 
-## Building all SERV bitstreams
+## Building the standard SERV bitstreams
 
 Initialize the submodules and run `./build.sh` with Gowin `gw_sh` and Lattice Diamond `diamondc` on your `PATH`. The example uses `gowin_wrap` to supply the Gowin tools.
 

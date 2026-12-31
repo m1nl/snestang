@@ -247,9 +247,9 @@ set_option -synthesis_tool gowinsynthesis
 set_option -top_module snestang_top
 set_option -verilog_std sysv2017
 set_option -rw_check_on_ram 1
-if {$dev eq "nano20k_gsu" && $controller ne "mistle"} {
+if {$dev eq "nano20k_gsu"} {
     # Keep the PPU lookahead path to the SDRAM command register within budget.
-    set_option -place_option 0
+    set_option -place_option [expr {$controller eq "mistle" ? 2 : 0}]
     set_option -route_option 1
 } else {
     set_option -place_option 2

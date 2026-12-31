@@ -114,6 +114,7 @@ module main (
 	output            TURBO_ALLOW,
 
 	input             DSP_FREQ,
+	input             DSP_EXT_CE,
 
 	output     [15:0] MSU_TRACK_NUM,
 	output            MSU_TRACK_REQUEST,
@@ -165,6 +166,7 @@ parameter USE_BSX = 1'b0;
 parameter USE_SUFAMI = 1'b0;
 parameter USE_MSU = 1'b0;
 parameter USE_SS = 1'b0;
+parameter USE_DSP_EXT_CE = 1'b0;
 
 wire [23:0] CA;
 wire        CPURD_N;
@@ -214,8 +216,7 @@ wire        SS_CX4_SEL;
 wire        SS_CX4_CACHE_SEL;
 wire        SS_CX4_IDLE;
 
-SNES SNES
-(
+SNES SNES (
 	.MCLK(MCLK),
 	.DSPCLK(ACLK),
 
@@ -325,6 +326,8 @@ SNES SNES
 	.TURBO(TURBO),
 	
 	.DSP_FREQ(DSP_FREQ),
+	.USE_DSP_EXT_CE(USE_DSP_EXT_CE),
+	.DSP_EXT_CE(DSP_EXT_CE),
 
 	.AUDIO_L(AUDIO_L),
 	.AUDIO_R(AUDIO_R),

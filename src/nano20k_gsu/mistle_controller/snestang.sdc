@@ -10,9 +10,9 @@ create_generated_clock -name snes_ref -source [get_ports {sys_clk}] -master_cloc
 create_generated_clock -name fclk -source [get_nets {snes_ref}] -master_clock snes_ref -multiply_by 25 -divide_by 9 [get_nets {fclk}]
 create_generated_clock -name mclk -source [get_nets {snes_ref}] -master_clock snes_ref -multiply_by 25 -divide_by 36 [get_nets {mclk}]
 
-// Fractional audio divider: the shortest full period is 1546 pixel clocks.
+// Fractional audio divider: the shortest full period is 2318 pixel clocks.
 // Treat this as a base clock because the accumulator has no fixed divide ratio.
-create_clock -name clk_audio -period 20821.548822 -waveform {0 10410.774411} [get_nets {s2h/clk_audio}]
+create_clock -name clk_audio -period 31218.855218 -waveform {0 15609.427609} [get_nets {s2h/clk_audio}]
 
 create_clock -name mcu_clk -period 50 -waveform {0 25} [get_ports {mcu_clk}] -add
 

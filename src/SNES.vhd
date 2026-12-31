@@ -8,7 +8,7 @@ use IEEE.STD_LOGIC_TEXTIO.all;
 use work.CPU_components.all;
 
 entity SNES is
-	port(
+	port (
 		MCLK			: in std_logic;
 		DSPCLK		: in std_logic;
 
@@ -119,6 +119,8 @@ entity SNES is
 		TURBO			: in std_logic;
 
 		DSP_FREQ		: in std_logic;
+		USE_DSP_EXT_CE	: in std_logic;
+		DSP_EXT_CE		: in std_logic;
 
 		DBG_BG_EN	: in std_logic_vector(4 downto 0);
 		DBG_CPU_EN	: in std_logic;
@@ -441,6 +443,8 @@ begin
 		ENABLE		=> DSP_EN,
 		PAL			=> PAL,
 
+		USE_EXT_CE	=> USE_DSP_EXT_CE,
+		EXT_CE		=> DSP_EXT_CE,
 		FREQ			=> DSP_FREQ,
 
 		SMP_EN_F  	=> SMP_EN_F,

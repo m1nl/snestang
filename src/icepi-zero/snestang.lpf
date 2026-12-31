@@ -308,10 +308,10 @@ BLOCK PATH FROM CELL "*smc/rom_mask*" ;
 BLOCK PATH FROM CELL "*smc/rom_size*" ;
 BLOCK PATH FROM CELL "*smc/rom_type*" ;
 
-# Treat the fractional 48 kHz accumulator clock as asynchronous for timing.
+# Treat the fractional 32 kHz accumulator clock as asynchronous for timing.
 # Samples change one pixel tick after each audio edge. The return transfer
 # and audio clock regeneration counter use toggle synchronizers.
-FREQUENCY NET "s2h/clk_audio_3" 0.048 MHz ;
+FREQUENCY NET "s2h/clk_audio_3" 0.03205 MHz ;
 BLOCK PATH FROM CLKNET "hclk" TO CLKNET "s2h/clk_audio_3" ;
 BLOCK PATH FROM CLKNET "s2h/clk_audio_3" TO CLKNET "hclk" ;
 

@@ -6,7 +6,8 @@
 module snes2hdmi #(
     parameter SNES_FREQ  = 21_484_400,
     parameter PIXEL_FREQ = 74_250_000,
-    parameter H_TOTAL_720P = 1650
+    parameter H_TOTAL_720P = 1650,
+    parameter DSP_HDMI_SYNC = 1'b1
 ) (
 	input clk,      // snes clock
 	input resetn,
@@ -28,7 +29,10 @@ module snes2hdmi #(
     input [15:0] audio_l,
     input [15:0] audio_r,
     input audio_ready,
+
     output reg aclk_tick,  // one clk_pixel cycle per edge of clk_audio
+    output reg dsp_toggle, // both edges request a DSP step
+    output reg dsp_origin, // marks the step at clk_audio falling
 
     // frame-sync pause happens during snes_refresh
     input snes_refresh,
@@ -166,24 +170,34 @@ module snes2hdmi #(
 
     reg [31:0] audio_sample;
     reg [15:0] audio_sample_word [1:0];
-    reg        audio_sample_ack;
-    reg  [1:0] audio_sample_ack_d;
 
-    // An integer divider cannot hit 48kHz: 74250000 / 48000 / 2 = 773.4375, and the
-    // truncation leaves the stream running fast, which makes sinks drop a chunk of
-    // audio every few seconds. A phase accumulator keeps the fractional part.
-    localparam integer AUDIO_RATE = 48000;
+    reg        audio_sample_ack   = 1'b0;
+    (* ASYNC_REG = "TRUE" *) reg [2:0] audio_sample_ack_d = 3'b000;
+
+    localparam integer AUDIO_RATE = DSP_HDMI_SYNC ? 32000 : 48000;
     localparam integer AUDIO_ACC_WIDTH = $clog2(PIXEL_FREQ + AUDIO_RATE);
 
-    localparam [AUDIO_ACC_WIDTH-1:0] AUDIO_INC = ((AUDIO_ACC_WIDTH*2)'(AUDIO_RATE) <<< AUDIO_ACC_WIDTH) / PIXEL_FREQ;
+    // HDMI +1000 ppm limit, allowing +50 ppm for the board clock.
+    localparam [AUDIO_ACC_WIDTH-1:0] AUDIO_INC = DSP_HDMI_SYNC ?
+        ((64'd1 << AUDIO_ACC_WIDTH) * AUDIO_RATE * 1001000) / (PIXEL_FREQ * 64'd1000050) :
+        ((64'd1 << AUDIO_ACC_WIDTH) * AUDIO_RATE) / PIXEL_FREQ;
 
     reg [AUDIO_ACC_WIDTH-1:0] aclk_acc;
-    reg                       clk_audio /* synthesis syn_keep=1 */;
 
     always @(posedge clk_pixel) begin
-        aclk_acc  <= aclk_acc + AUDIO_INC;
-        clk_audio <= aclk_acc[AUDIO_ACC_WIDTH-1];                 // msb of the accumulator = 48kHz
+        if (!pixel_resetn) aclk_acc <= 0;
+        else aclk_acc <= aclk_acc + AUDIO_INC;
+    end
+
+    reg clk_audio /* synthesis syn_keep=1 */;
+
+    always @(posedge clk_pixel) begin
+        clk_audio <= aclk_acc[AUDIO_ACC_WIDTH-1];
         aclk_tick <= (clk_audio != aclk_acc[AUDIO_ACC_WIDTH-1]);  // high the cycle after each edge
+        dsp_toggle <= aclk_acc[AUDIO_ACC_WIDTH-7];
+        // Stable for half a DSP tick either side of the accumulator wrap.
+        dsp_origin <= aclk_acc[AUDIO_ACC_WIDTH-1 -: 8] == 8'hff ||
+                      aclk_acc[AUDIO_ACC_WIDTH-1 -: 8] == 8'h00;
 
         // The sample word must not change on the same clk_pixel edge that toggles
         // clk_audio: the hdmi module latches it on that very edge, so data and
@@ -197,9 +211,9 @@ module snes2hdmi #(
     end
 
     always @(posedge clk) begin
-        audio_sample_ack_d <= {audio_sample_ack_d[0], audio_sample_ack};
+        audio_sample_ack_d <= {audio_sample_ack_d[1:0], audio_sample_ack};
 
-        if (audio_sample_ack_d[0] != audio_sample_ack_d[1])
+        if (audio_sample_ack_d[2] != audio_sample_ack_d[1])
             audio_sample <= {audio_r, audio_l};
     end
 
@@ -213,9 +227,11 @@ module snes2hdmi #(
     reg [10:0] xcnt;
     reg [10:0] ycnt;            // fractional scaling counters
     reg [9:0] cy_r;
+
     assign mem_portB_addr = {yy[BUF_WIDTH-1:0], video_x};
     assign overlay_x = xx;
     assign overlay_y = yy;
+
     localparam XSTART = (1280 - 960) / 2;   // 960:720 = 4:3
     localparam XSTOP = (1280 + 960) / 2;
 

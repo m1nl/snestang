@@ -14,9 +14,11 @@ entity DSP is
 		PAL			: in std_logic;
 		
 		FREQ			: in std_logic;
+		USE_EXT_CE	: in std_logic;
+		EXT_CE			: in std_logic;
 
-		SMP_EN_F  	: out std_logic;
-		SMP_EN_R    : out std_logic;
+		SMP_EN_F	: out std_logic;
+		SMP_EN_R	: out std_logic;
 		SMP_A    	: in std_logic_vector(15 downto 0);
 		SMP_DO   	: in std_logic_vector(7 downto 0);
 		SMP_DI   	: out std_logic_vector(7 downto 0);
@@ -55,6 +57,7 @@ architecture rtl of DSP is
 	signal MCLK_FREQ 		: integer;
 	signal ACLK_FREQ 		: integer;
 	signal CE 	         : std_logic;
+	signal INTERNAL_CE : std_logic;
 	signal CEGEN_RST_N 	: std_logic;
 
 	signal RI 				: std_logic_vector(7 downto 0);
@@ -242,18 +245,20 @@ architecture rtl of DSP is
 	signal BRR_BUF_DO_TEMP 		: std_logic_vector(15 downto 0);
 	signal BRR_BUF_GAUSS_DO_TEMP 		: std_logic_vector(15 downto 0);
 begin
-	
+
 	MCLK_FREQ <= MCLK_PAL_FREQ when PAL = '1' else MCLK_NTSC_FREQ;
 	ACLK_FREQ <= ACLK_TYPE_FREQ when FREQ = '1' else ACLK_REAL_FREQ;
+
 	CEGEN_RST_N <= RST_N and ENABLE;
-	
+	CE <= EXT_CE and CEGEN_RST_N when USE_EXT_CE = '1' else INTERNAL_CE;
+
 	CEGen : entity work.CEGen
 	port map(
 		CLK      => CLK,
 		RST_N    => CEGEN_RST_N,
 		IN_CLK   => MCLK_FREQ,
 		OUT_CLK  => ACLK_FREQ,
-		CE       => CE
+		CE       => INTERNAL_CE
 	);
 
 	SS_REGS_WR <= SS_WR and SS_REGS_SEL;

@@ -7,7 +7,7 @@ create_generated_clock -name hclk -source [get_nets {hclk5}] -master_clock hclk5
 
 create_clock -name uclk -period 16.667 -waveform {0 8.3335} [get_nets {uclk}]
 
-# Synplify caps long periods. Use 10 us as a conservative bound for 48 kHz.
+# Synplify caps long periods. Use 10 us as a conservative bound for 32 kHz.
 create_clock -name clk_audio -period 10000 [get_nets {s2h.clk_audio_3}]
 
 create_clock -name mcu_clk -period 50 -waveform {0 25} [get_ports {mcu_clk}] -add

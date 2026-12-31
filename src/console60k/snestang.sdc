@@ -10,7 +10,7 @@ create_clock -name hclk5 -period 2.694 -waveform {0 1.347} [get_nets {hclk5}]
 create_generated_clock -name hclk -source [get_nets {hclk5}] -master_clock hclk5 -divide_by 5 [get_nets {hclk}]
 create_clock -name uclk -period 16.667 -waveform {0 8.3335} [get_nets {uclk}]
 
-create_clock -name clk_audio -period 20833 -waveform {0 10416} [get_nets {s2h/clk_audio}]
+create_clock -name clk_audio -period 31218.855218 -waveform {0 15609.427609} [get_nets {s2h/clk_audio}]
 
 // see start of sdram_snes.v for detailed timing of sdram
 // SNES to sdram, 3*fclk
@@ -39,11 +39,7 @@ set_false_path -from [get_clocks {uclk}] -to [get_clocks {mclk}]
 //set_false_path -from [get_regs {main/SNES/smp/CPUO*}] -to [get_regs {sdram/dq_out*}]
 set_false_path -from [get_nets {smc_*}]
 
-// The hdmi audio sample words cross from the 48kHz audio clock into the pixel
-// clock domain through a toggle handshake: the data is written a full audio
-// period (~10us) before the synchronized toggle releases the capture, so the
-// single cycle relationship the analyzer assumes here is meaningless. Left
-// unconstrained the path is only met by lucky placement, and when it is not
-// the captured sample words pick up wrong bits - audible as noisy samples.
+// The packet picker holds each stereo pair for one 32 kHz audio period
+// while the pixel clock synchronizes the toggle and captures the pair.
 set_false_path -to [get_regs {*packet_picker*audio_clock_regeneration_packet*clk_audio_counter_wrap_synchronizer_chain*}]
 set_false_path -from [get_regs {*packet_picker*audio_sample_word_transfer*}] -to [get_regs {*packet_picker*audio_sample_word_buffer*}]

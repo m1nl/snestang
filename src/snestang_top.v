@@ -495,8 +495,6 @@ always @(posedge mclk, negedge iosys_resetn) begin
         snes_resetn <= iosys_resetn & ~loading;
 end
 
-assign snes_enable = loaded && ~pause_snes_for_frame_sync;
-
 wire sysclkf_ce, sysclkr_ce;
 wire overlay;
 
@@ -512,13 +510,62 @@ parameter USE_GSU = 1;
 parameter USE_GSU = 0;
 `endif
 
+`ifdef VERILATOR
+parameter USE_DSP_EXT_CE = 1'b0; // The simulator has no HDMI pixel clock.
+`else
+parameter USE_DSP_EXT_CE = 1'b1;
+`endif
+
+reg dsp_started;
+assign snes_enable = loaded && ~pause_snes_for_frame_sync && (!USE_DSP_EXT_CE || dsp_started);
+
+wire audio_ce;
+wire dsp_ce_toggle, dsp_origin;
+(* ASYNC_REG = "TRUE" *) reg [2:0] dsp_ce_mclk_sync = 3'b000;
+(* ASYNC_REG = "TRUE" *) reg [1:0] dsp_origin_sync = 2'b00;
+reg [6:0] dsp_ce_mclk_lag; // first frame wait may span whole 128-tick periods
+reg [2:0] dsp_wait;
+reg dsp_saw_pause, dsp_live;
+
+always @(posedge mclk) begin
+    dsp_ce_mclk_sync <= {dsp_ce_mclk_sync[1:0], dsp_ce_toggle};
+    dsp_origin_sync <= {dsp_origin_sync[0], dsp_origin};
+end
+
+wire dsp_request = dsp_ce_mclk_sync[2] ^ dsp_ce_mclk_sync[1];
+wire dsp_ce_mclk = snes_enable && dsp_wait == 0 && (dsp_request || (|dsp_ce_mclk_lag));
+
+wire [6:0] dsp_ce_mclk_lag_next =
+    dsp_request && !dsp_ce_mclk ? dsp_ce_mclk_lag + 1'b1 :
+   !dsp_request &&  dsp_ce_mclk ? dsp_ce_mclk_lag - 1'b1 : dsp_ce_mclk_lag;
+
+always @(posedge mclk) begin
+    if (!snes_resetn || !loaded) begin
+        dsp_started <= 0;
+        dsp_ce_mclk_lag <= 0;
+        dsp_wait <= 0;
+        dsp_saw_pause <= 0;
+        dsp_live <= 0;
+    end else if (!dsp_started) begin
+        if (dsp_request && dsp_origin_sync[1]) dsp_started <= 1;
+    end else begin
+        dsp_ce_mclk_lag <= dsp_ce_mclk_lag_next;
+        if (dsp_ce_mclk) dsp_wait <= 4;  // at least five mclks between enables
+        else if (dsp_wait != 0) dsp_wait <= dsp_wait - 1'b1;
+        if (pause_snes_for_frame_sync) dsp_saw_pause <= 1;
+        if (dsp_saw_pause && snes_enable && dsp_ce_mclk_lag == 0 && !dsp_request && audio_ready)
+            dsp_live <= 1;
+    end
+end
+
 `ifndef DISABLE_SNES
 main #(
     .USE_DSPn(USE_DSPn),
     .USE_GSU(USE_GSU),
-    .USE_SS(1'b0)
+    .USE_SS(1'b0),
+    .USE_DSP_EXT_CE(USE_DSP_EXT_CE)
 ) main (
-    .MCLK(mclk), .ACLK(mclk), .RESET_N(snes_resetn), .ENABLE(snes_enable),
+    .MCLK(mclk), .ACLK(mclk), .RESET_N(snes_resetn && (!USE_DSP_EXT_CE || dsp_started)), .ENABLE(snes_enable),
     .SYSCLKF_CE(sysclkf_ce), .SYSCLKR_CE(sysclkr_ce), .REFRESH(refresh),
 
     .ROM_TYPE(smc_rom_type), .ROM_MASK(smc_rom_mask), .RAM_MASK(smc_ram_mask), .RAM_SIZE(smc_ram_size),
@@ -557,7 +604,7 @@ main #(
     .GG_EN(1'b0), .GG_CODE(129'd0), .GG_RESET(1'b0), .GG_AVAILABLE(),
     .SPC_MODE(1'b0), .IO_ADDR(17'd0), .IO_DAT(16'd0), .IO_WR(1'b0),
 
-    .TURBO(1'b0), .DSP_FREQ(1'b0),
+    .TURBO(1'b0), .DSP_FREQ(1'b0), .DSP_EXT_CE(dsp_ce_mclk),
 
     .GSU_TURBO(gsu_turbo), .GSU_FASTROM(1'b1), .SUFAMI_SWAP(1'b0), .CC_DIP(8'd0),
 
@@ -1129,7 +1176,6 @@ wire [7:0] overlay_y;
 wire [14:0] rgb5 = {B_OUT[7:3], G_OUT[7:3], R_OUT[7:3]};
 
 `ifdef LATTICE
-wire       audio_ce;
 wire       tmds_clk_n;
 wire [2:0] tmds_d_n;
 `endif
@@ -1140,24 +1186,24 @@ localparam H_TOTAL_720P = 1647;  // 60.109 Hz at 74.25 MHz
 `else
 localparam H_TOTAL_720P = 1597;  // 60.113 Hz at 72 MHz on IcePi
 `endif
-snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ), .H_TOTAL_720P(H_TOTAL_720P)) s2h (
+
+snes2hdmi #(.SNES_FREQ(SNES_FREQ), .PIXEL_FREQ(PIXEL_FREQ), .H_TOTAL_720P(H_TOTAL_720P),
+            .DSP_HDMI_SYNC(USE_DSP_EXT_CE)) s2h (
     .clk(mclk), .resetn(resetn), .pixel_resetn(hclk_resetn), .snes_refresh(refresh),
     .pause_snes_for_frame_sync(pause_snes_for_frame_sync),
     .dotclk(dotclk), .hblank(~hblankn),.vblank(~vblankn),.rgb5(rgb5),
     .xs(x_out), .ys(y_out),
     .overlay(overlay), .overlay_x(overlay_x), .overlay_y(overlay_y),
     .overlay_color(overlay_color),
-    .audio_l(audio_l), .audio_r(audio_r), .audio_ready(audio_ready),
-`ifdef LATTICE
-    .aclk_tick(audio_ce),
-`endif
+    .audio_l(USE_DSP_EXT_CE && !dsp_live ? 16'd0 : audio_l),
+    .audio_r(USE_DSP_EXT_CE && !dsp_live ? 16'd0 : audio_r), .audio_ready(audio_ready),
+    .aclk_tick(audio_ce), .dsp_toggle(dsp_ce_toggle), .dsp_origin(dsp_origin),
     .clk_pixel(hclk),.clk_5x_pixel(hclk5),
     .tmds_clk_n(tmds_clk_n), .tmds_clk_p(tmds_clk_p),
     .tmds_d_n(tmds_d_n), .tmds_d_p(tmds_d_p)
 );
 
 `ifdef MCU_BL616
-
 // The companion owns storage. Keep the FPGA off the SD and flash buses.
 assign {sd_clk, sd_cmd, sd_dat1, sd_dat2, sd_dat3} = 5'bz;
 assign {flash_spi_cs_n, flash_spi_mosi, flash_spi_clk, flash_spi_wp_n, flash_spi_hold_n} = 5'bz;
@@ -1365,11 +1411,10 @@ wire [1:0] pad_seen = 2'b00;
 `endif
 
 // IcePi: LED 4 is P1 (USB 1), LED 3 is P2 (USB 0).
-// Both edges of the 48 kHz HDMI audio clock give 24 kHz PWM at 25% duty.
+// Both edges of the 32 kHz HDMI audio clock give 16 kHz PWM at 25% duty.
 reg [1:0] led_pwm = 0;
 always @(posedge hclk)
-    if (audio_ce)
-        led_pwm <= led_pwm + 1'b1;
+    if (audio_ce) led_pwm <= led_pwm + 1'b1;
 
 wire running = snes_resetn && loaded && !loading;
 assign led = {pad_seen, running, loading, sdram_ready} & {5{led_pwm == 2'b00}};

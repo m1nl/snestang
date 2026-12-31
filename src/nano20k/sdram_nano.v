@@ -572,8 +572,6 @@ always @(posedge clk, negedge resetn) begin
                 port[2] <= next_port[2];
                 { we_latch[2], oe_latch[2] } <= { next_we[2], next_oe[2] };
                 addr_latch[2] <= next_addr[2];
-                a <= next_addr[2][20:10];
-                SDRAM_BA <= 2'b11;
                 din_latch[2] <= next_din[2];
                 ds[2] <= next_ds[2];
                 if (!paired_write && next_port[2] != PORT_NONE)
@@ -659,6 +657,12 @@ always @(posedge clk, negedge resetn) begin
                 end else
                     SDRAM_DQM <= 4'b0000;
                 a <= {3'b100, addr_latch[2][9:2]};  // auto precharge
+                SDRAM_BA <= 2'b11;
+            end
+
+            // Paired ARAM writes use cycle 4 and defer VRAM ACT to cycle 5.
+            if (cycle[4] && !paired_write) begin
+                a <= next_addr[2][20:10];
                 SDRAM_BA <= 2'b11;
             end
 

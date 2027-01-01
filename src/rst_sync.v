@@ -1,5 +1,5 @@
-// Assert reset asynchronously on PLL lock loss. Sample SDRAM readiness
-// synchronously in each client clock domain. SDRAM itself only waits for its PLL.
+// Assert reset asynchronously on PLL lock loss. HDMI runs independently
+// of SDRAM so a memory restart does not interrupt the video link.
 module rst_sync (
     input wire clk_mclk,
     input wire clk_fclk,
@@ -34,7 +34,6 @@ always @(posedge clk_fclk or negedge pll_snes_lock)
 
 always @(posedge clk_hclk or negedge pll_hdmi_lock)
     if (!pll_hdmi_lock)  hclk_sync <= 3'b000;
-    else if (!sdram_ready) hclk_sync <= 3'b000;
     else                   hclk_sync <= {hclk_sync[1:0], 1'b1};
 
 always @(posedge clk_uclk or negedge pll_usb_lock)
